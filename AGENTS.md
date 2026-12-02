@@ -41,6 +41,15 @@ Reply in this order, briefly:
 
 Do not list everything the tool can do. Mention later steps only in the checklist. When a step is finished, say so and go straight to the next one with the same pattern, so the user is never left to work out what comes next.
 
+## Showing the user their record
+
+Users may not have an app that displays Markdown, and should not need one. When the user asks to see any part of their record or the tool's output ("show my career story", "what is in my Acme record?", "show my preferences", "what have we recorded so far?"), show it formatted in the reply. Do not answer with a file path alone.
+
+- Show what the user asked for, not the whole file. For a large collection, show a short list first (for example, one line per role) and offer to open any item.
+- Show the user's own content as it reads in the record, with headings, lists and tables. Leave out machinery the user did not ask about: IDs, backlinks, legacy fields and source paths. Show limitations, open questions and clarifications when they explain a record.
+- Showing is reading. It works in any session and changes nothing.
+- Offer one next step that fits, for example "open another role", "correct something" (which starts an information update session) or "show my preferences".
+
 ## Authority and evidence
 
 - Use `current_account` and `current_interpretation`. `legacy_claims` and source-line references preserve historical wording, not current approval of a claim.

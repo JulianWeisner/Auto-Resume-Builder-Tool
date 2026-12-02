@@ -38,6 +38,8 @@ The agent will:
 3. **Interview you one short question at a time,** with examples to react to (kinds of work, situations, systems, colleagues), because examples bring back memories. Skip anything you like.
 4. **Record your goals and preferences**, including standard answers to job-portal questions.
 
+To see what is recorded at any time, say **show my record**, or ask for one part, such as **show my career story**. The agent shows it in the conversation, so you do not need any other app.
+
 Do it in one long session or several short ones. Everything you add makes every later application better, and you can always add more.
 
 ## Step 2 (optional): choose how your documents look
