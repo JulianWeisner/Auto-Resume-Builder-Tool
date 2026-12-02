@@ -23,6 +23,24 @@ The user's data is private. Never copy it into a public location, an issue, a pu
 4. Read the [schema](schema/experience-schema.md) before adding or editing records.
 5. Open source material selectively; never read source-material/ or applications/ wholesale. Do not read applications/ when evaluating a job or drafting new application copy.
 
+## Getting the user started
+
+Use this when the user's message names no task: "read START.md", "read START.md and follow it", a greeting, "what do I do next?", or the first message after the repository was set up. Do not summarize START.md back to the user. They are asking where they are and what to do next. Check their progress, then lead them to the next step.
+
+1. **Setup:** run `python3 tools/build_resume.py --check-setup`. Ready only if it prints READY.
+2. **Career record:** empty while [career/README.md](career/README.md) still has its "Empty until you fill it" line.
+3. **Search (optional):** not set up while `conditions.center` in [career/search-criteria.yaml](career/search-criteria.yaml) is null.
+4. **First application:** none yet while [tracker/events/](tracker/) holds no application.
+
+Reply in this order, briefly:
+
+- One sentence on what the tool does for them.
+- Where they are: the four steps above, each marked ✓ done or ○ not yet.
+- The one next step: what it does, how long it takes and what to have ready. For setup, offer to run it now. For the career record, ask them to attach or paste their CV (a résumé or LinkedIn PDF works too). If they have none, offer to start the interview without one.
+- End with the getting-started footer below.
+
+Do not list everything the tool can do. Mention later steps only in the checklist. When a step is finished, say so and go straight to the next one with the same pattern, so the user is never left to work out what comes next.
+
 ## Authority and evidence
 
 - Use `current_account` and `current_interpretation`. `legacy_claims` and source-line references preserve historical wording, not current approval of a claim.
@@ -148,6 +166,21 @@ Or reply in your own words.
 - When submission is confirmed, add **Application:** Submitted · Archive: Pending / Incomplete / Packaged locally / Complete, with a link when available.
 
 Information update session: use the layout in [information update](agents/information-update.md#information-update-footer).
+
+Getting started ([Getting the user started](#getting-the-user-started)):
+
+```
+---
+
+**Progress:** ✓ Setup · ○ Career record · ○ Search (optional) · ○ First application  
+**Next:** send my CV · start without a CV  
+**Also:** show me a sample record · set up my search  
+**Session:** Getting started (read-only) · Git 9f8b150  
+Or reply in your own words.
+```
+
+- **Next** holds only the one next step: **run setup** when setup is not ready; **send my CV** · **start without a CV** when the record is empty; **set up my search** · **paste a job posting** when the record is filled.
+- **Also:** **show me a sample record** (the [sample person](examples/sample-person/README.md)) until the record is filled, and **set up my search** while it is not set up and not in Next.
 
 **Casing:** Title Case for labels and session names; lowercase for descriptors in parentheses; sentence case for stage steps and change items; reply words as the user would type them; role titles exactly as posted.
 

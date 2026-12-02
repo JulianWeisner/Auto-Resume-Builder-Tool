@@ -2,6 +2,8 @@
 
 This repository holds your career record and the rules an AI agent follows to turn it into job applications. You use it by talking to your AI assistant in this folder: every step below is something you say in the conversation, and the results appear there. You do not need to read anything else to use it.
 
+**Not sure what to do next?** Open your agent in this folder and say **Read START.md and follow it.** The agent checks how far you have got and tells you the next step.
+
 ## What you need
 
 - Your own **private** copy of this repository on your computer ([how](README.md#get-your-own-private-copy)).
