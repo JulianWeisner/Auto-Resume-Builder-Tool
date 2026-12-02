@@ -99,6 +99,30 @@ What comes next is in the latest [roadmap snapshot](roadmap/2026-11-18-evening-r
 
 Your copy will hold your contact details, work history and job applications, so **make it private and never fork this repository** (on GitHub, a fork of a public repository stays public).
 
+### Easiest: let your AI tool set it up
+
+Your AI tool can make the copy for you. You need a folder on your computer and one message.
+
+**1. Make a folder,** for example Documents → New Folder → "Career". Some apps cannot open an empty folder, so put one file in it, such as a blank text file named `placeholder.txt`.
+
+**2. Open the folder in your AI tool:**
+
+- **Claude (desktop app):** install the [Claude desktop app](https://claude.ai/download) and sign in. The Code tab needs a paid plan. In the **Code** tab, start a new session and choose your folder.
+- **ChatGPT (Codex app):** install the [Codex app](https://developers.openai.com/codex/app) (macOS or Windows) and sign in with your ChatGPT account. Choose your folder as the project, make sure **Local** is selected, then start a new thread.
+- **Gemini (Gemini CLI):** install [Gemini CLI](https://geminicli.com/docs/get-started) and sign in with your Google account. In a terminal, go to your folder (`cd ~/Documents/Career`) and run `gemini`.
+
+**3. Paste this message:**
+
+> Set up this folder from https://github.com/JulianWeisner/Auto-Resume-Builder-Tool.git without cloning into a subfolder: run git init, add that URL as a remote named upstream, fetch it, check out upstream's main branch here, then read START.md and follow it.
+
+**4. Approve each step** when the tool asks for permission.
+
+**5. Delete the placeholder file,** or drag it to the Trash, once setup is done.
+
+The agent then tells you the next step. Your copy exists only on your computer; to also keep a private online copy, add a private remote as shown below.
+
+### With Git yourself
+
 **On GitHub:** click **Use this template** → **Create a new repository**, choose **Private**, then clone your new repository to your computer.
 
 **Without GitHub, or on another host:**
