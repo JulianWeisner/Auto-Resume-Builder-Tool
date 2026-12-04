@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} · career record</title>
+<style>/*CSS*/
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9rem; }
+nav.toc a { color: var(--accent); text-decoration: none; }
+.org > summary { font-size: 1.05rem; }
+.role { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.exp { display: grid; gap: 4px; margin-left: 12px; padding: 8px 0 8px 12px; border-left: 3px solid var(--line); }
+.exp h4 { margin: 0; font-size: 0.95rem; }
+.exp p, .role p { margin: 0; }
+.lim { font-size: 0.85rem; color: var(--muted); }
+ul.out { margin: 0; padding-left: 18px; font-size: 0.9rem; }
+.rid { display: none; font: 0.72rem ui-monospace, monospace; color: var(--muted); }
+body.details .rid { display: inline; }
+table.t { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.t th, table.t td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+.empty { color: var(--muted); font-style: italic; margin: 0; }
+blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); }
+section.panel { scroll-margin-top: 12px; }
+</style>
+<div class="wrap">
+  <header class="panel">
+    <h1>{{NAME}}</h1>
+    <p class="lede">{{SUMMARY}} · built {{DATE}}. This page shows your record; it changes nothing. To correct something, tell your agent.</p>
+    <nav class="toc">{{NAV}}</nav>
+    <label class="opt"><input type="checkbox" id="det"><span>Show record details (IDs and files)</span></label>
+  </header>
+  {{BODY}}
+</div>
+<script>
+document.getElementById("det").addEventListener("change", e => document.body.classList.toggle("details", e.target.checked));
+</script>
+</html>

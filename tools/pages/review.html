@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>/*CSS*/</style>
+<div class="wrap">
+  <header class="panel">
+    <h1>Upload and validate</h1>
+    <p class="lede">Review your roles and add what your documents left out. Rate anything you have used:
+      <b>0</b> never used · <b>1</b> with guidance · <b>2</b> independently · <b>3</b> advanced. Blank skips it and earns no credit.
+      Tap a rating again to clear it.</p>
+    <p class="muted" id="imported"></p>
+  </header>
+  <section class="panel" id="corrections" hidden></section>
+  <section class="panel" id="common"></section>
+  <div id="roles" style="display:grid;gap:16px"></div>
+  <section class="panel" id="wide"></section>
+  <section class="panel">
+    <div class="btns">
+      <button class="main" type="button" id="go">Continue to search refinement</button>
+      <button class="alt" type="button" id="skip">Skip remaining review</button>
+    </div>
+    <p class="muted">Both save what you have rated so far. Skipped skills earn no credit and can be rated later.</p>
+  </section>
+  <section class="panel handover" id="handover" hidden></section>
+</div>
+<script>
+/*ANSWERS_JS*/
+const DATA = /*DATA*/null;
+const rated = new Map();   // key "skill|role" -> {skill, category, role, rating}
+const $ = (s, el = document) => el.querySelector(s);
+let uid = 0;
+
+$("#imported").textContent = (DATA.imported.length ? "Imported: " + DATA.imported.join(" · ") + ". " : "")
+  + "To add more résumés or a CV, attach them in your chat.";
+
+function grid(skills, category, role) {
+  const id = "g" + (uid++);
+  const rows = skills.map(s => row(s, category, role)).join("");
+  return `<table class="grid" id="${id}"><thead><tr><th>Skill or tool</th><th>0</th><th>1</th><th>2</th><th>3</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+function row(skill, category, role) {
+  const key = skill.toLowerCase() + "|" + (role || "");
+  const prior = DATA.existing[key];
+  if (prior !== undefined && !rated.has(key)) rated.set(key, {skill, category, role: role || null, rating: prior});
+  const cur = rated.get(key)?.rating;
+  const btns = [0, 1, 2, 3].map(n => `<td><button class="r" type="button" aria-label="${esc(skill)}: ${n}"
+      aria-pressed="${cur === n}" data-key="${esc(key)}" data-n="${n}" data-skill="${esc(skill)}"
+      data-cat="${esc(category)}" data-role="${esc(role || "")}">${n}</button></td>`).join("");
+  return `<tr><td>${esc(skill)}${prior !== undefined ? ' <span class="tag">rated before</span>' : ""}</td>${btns}</tr>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button.r");
+  if (!b) return;
+  const key = b.dataset.key, n = +b.dataset.n, now = rated.get(key)?.rating;
+  if (now === n) rated.delete(key);
+  else rated.set(key, {skill: b.dataset.skill, category: b.dataset.cat, role: b.dataset.role || null, rating: n});
+  b.closest("tr").querySelectorAll("button.r").forEach(x => x.setAttribute("aria-pressed", String(rated.get(key)?.rating === +x.dataset.n)));
+});
+function adder(role) {
+  return `<div class="row" style="grid-template-columns:1fr auto auto">
+    <input type="text" placeholder="Add a skill or tool" data-add="${esc(role || "")}">
+    <select data-addn><option value="">Rating</option><option>0</option><option>1</option><option>2</option><option>3</option></select>
+    <button class="alt" type="button" data-addbtn>Add</button></div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-addbtn]");
+  if (!b) return;
+  const box = b.parentElement, input = $("input", box), sel = $("select", box);
+  const skill = input.value.trim(), role = input.dataset.add || null;
+  if (!skill) return input.focus();
+  const key = skill.toLowerCase() + "|" + (role || "");
+  if (sel.value !== "") rated.set(key, {skill, category: "Your own addition", role, rating: +sel.value});
+  const table = box.previousElementSibling?.tagName === "TABLE" ? box.previousElementSibling : null;
+  const html = row(skill, "Your own addition", role);
+  if (table) $("tbody", table).insertAdjacentHTML("beforeend", html);
+  else box.insertAdjacentHTML("beforebegin", grid([skill], "Your own addition", role));
+  input.value = ""; sel.value = "";
+});
+
+// Material discrepancies between documents, answered together
+if (DATA.corrections.length) {
+  const c = $("#corrections"); c.hidden = false;
+  c.innerHTML = `<h2>Please check these</h2><p class="lede">Your documents disagree here. Pick what is right, or write it.</p>` +
+    DATA.corrections.map((q, i) => `<fieldset style="border:0;padding:0;display:grid;gap:6px"><legend><b>${esc(q.question)}</b></legend>
+      ${(q.options || []).map(o => `<label class="opt"><input type="radio" name="c${i}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join("")}
+      <input type="text" name="c${i}t" placeholder="Or write the right answer"></fieldset>`).join("");
+}
+
+$("#common").innerHTML = `<h2>Common skills and tools</h2>
+  <p class="lede">Rate anything you have used, including outside the roles below.</p>` +
+  DATA.groups.map((g, i) => `<details ${i === 0 ? "open" : ""}><summary>${esc(g.name)}</summary>${grid(g.skills, g.name, null)}</details>`).join("");
+
+$("#roles").innerHTML = DATA.roles.map(r => `<section class="panel">
+  <div><h2>${esc(r.title)}</h2><p class="muted">${esc([r.organization, r.client].filter(Boolean).join(" · "))}${r.dates ? "<br>" + esc(r.dates) : ""}</p></div>
+  ${(r.bullets || []).length ? `<ul class="tight">${r.bullets.map(b => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}
+  ${(r.supported || []).length ? `<div><h3>Supported by your documents</h3><p class="muted">${r.supported.map(esc).join(" · ")}</p></div>` : ""}
+  ${(r.suggested || []).length ? `<div><h3>Did you use these in this role?</h3>${grid(r.suggested, "Role suggestion", r.id)}</div>` : ""}
+  ${(r.more_suggested || []).length ? `<details><summary>More suggestions for this role</summary>${grid(r.more_suggested, "Role suggestion", r.id)}</details>` : ""}
+  <details><summary>Add a skill or tool for this role</summary>${adder(r.id)}</details>
+  <details><summary>Add context about this role</summary>
+    <textarea rows="3" data-note="${esc(r.id)}" placeholder="Anything the documents missed: what you owned, team size, a result"></textarea></details>
+</section>`).join("");
+
+$("#wide").innerHTML = `<h2>Education and résumé-wide skills</h2>` +
+  (DATA.education.length ? `<ul class="tight">${DATA.education.map(e => `<li>${esc([e.title, e.organization, e.dates].filter(Boolean).join(" · "))}</li>`).join("")}</ul>` : "") +
+  `<p class="lede">Anything else you can do that is not tied to one role.</p>` + adder(null);
+
+function collect(next) {
+  const role_notes = {};
+  document.querySelectorAll("[data-note]").forEach(t => { if (t.value.trim()) role_notes[t.dataset.note] = t.value.trim(); });
+  const corrections = {};
+  DATA.corrections.forEach((q, i) => {
+    const pick = document.querySelector(`input[name=c${i}]:checked`)?.value, own = document.querySelector(`input[name=c${i}t]`).value.trim();
+    if (own || pick) corrections[q.id || String(i)] = own || pick;
+  });
+  return {kind: "skills-review", version: 1, made_on: DATA.made_on, next,
+          ratings: [...rated.values()], role_notes, corrections};
+}
+const finish = next => {
+  const a = collect(next);
+  handOver(a, "my-skills-review.json", `My skills review: ${a.ratings.length} rated. Please import it.`);
+};
+$("#go").onclick = () => finish("search");
+$("#skip").onclick = () => finish("search");
+</script>
+</html>

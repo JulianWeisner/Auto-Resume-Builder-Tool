@@ -186,3 +186,17 @@ The search toolkit, its shared conditions, the queue's local board server and th
 | tracker/README.md, AGENTS.md, START.md, README.md, tools/README.md, tools/check_skeleton.py | same | Queue routine, local board and shortcut table; search and queue routing rows; job-search/runs/ and the criteria are user data; Step 3 in START.md; the update command adds job-search and the shortcut folders. The skeleton guard lets verbatim public postings in test fixtures keep the employer's published email address |
 
 **Not ported:** upstream's calibration set (real postings scored against the owner's records and estimates) and the regression set's saved judgments (they cite the owner's records); the agent half of the regression cases is not tested here. Upstream's search criteria and capability profile (personal).
+
+## 2026-12-04 · product first (no upstream) · first run, self-reported skills and the record page
+
+Built here first, from the first alpha user's run (Resume issues #93 and #91). Upstream may want the self-report rule, the minimum fit, `diagnose` and the lead-title fix.
+
+| Here | Changes |
+|---|---|
+| agents/first-run.md, START.md, AGENTS.md | New first run: import résumés or a CV into one timeline (conflicts asked together), skills review, search setup with **Recommended to explore**, a search with an optional minimum fit, then Stage 2 from the same evaluation. The chronological interview becomes "Go deeper". Getting started offers the first run for an empty record |
+| tools/onboarding.py, tools/pages/ | The skills-review and search-setup pages, built from an agent draft; answers come back by **Copy my answers** in any AI tool. `import-review` writes ratings; `apply-search` writes the criteria and keeps the file's comments |
+| career/skills/records.md, career/_templates/skill-report.md, schema | New `skill_report` record: the user's own 0–3 rating, profile-level or for one role. Blank earns nothing; 0 is kept |
+| agents/evaluation.md, tools/evaluation.py, tools/jd_key.py, job-search/tools/pipeline.py | **Self-reported skills:** a rating can back a plain tool-use ask without a story. It is a ceiling, not a score: 2 or 3 supports at most 3, 1 at most 1, never 4. Both scorers reject a score above the ceiling when every cited record is a self-report |
+| job-search/tools/pipeline.py, cards.html, agents/job-search.md | `plan --min-fit P` ("10 cards at 70%+"): only cards at P% or above count and show; labels unchanged. `diagnose RUN` explains a short run: discovery problem, no results, conditions, missing evidence or below threshold, with near matches. `include_undisclosed_pay: false` excludes postings without pay. Domain searches pair each field with the user's lead title instead of a fixed "product manager" |
+| tools/record_page.py | One page showing the whole record, with empty parts explained; IDs behind a switch |
+| examples/first-run-test/ | Casey Rivera (fictional): two résumés, a CV and three postings, with what a correct first run shows |

@@ -59,6 +59,11 @@ Move an employer to this format only when its grouped entry has become hard to n
 | `outcome` | A result an experience produced: a metric, a launch, a decision | current_interpretation, measurement_period, legacy_claims |
 | `project` | An editorial grouping of experiences (a workstream or named feature) | title, definition_status, associated_experiences |
 | `education` / `credentials` | Degrees, diplomas, certificates and licenses | title, organization, dates, current_account |
+| `skill_report` | A skill or tool the user rated themselves (0–3) | title, category, rating, rating_label, associated_roles (only when established), recorded_on |
+
+### Self-reported skills
+
+A `skill_report` records the user's own rating of a skill or tool, given in the skills review: 0 never used, 1 with guidance, 2 independently, 3 advanced. It lives in [career/skills/records.md](../career/skills/records.md), one record per skill (ID `SKILL-<skill>`), plus one per role when the user rated the skill for that role (ID `SKILL-<skill>-AT-<role-id>`, with `associated_roles`). A skipped skill gets no record; a 0 is kept so the user is not asked again. A rating is user-confirmed testimony, not a story: it can back a plain tool-use ask on its own, up to the limits in [Self-reported skills](../agents/evaluation.md#self-reported-skills), and never a claim about duration, scope or results.
 
 Relationships are **many-to-many**. One experience can belong to two roles; one outcome can come from several experiences. Grouping in a file creates no ownership.
 

@@ -1,0 +1,6 @@
+description = "Show the whole career record as a page - see .agents/skills/record/SKILL.md"
+prompt = """
+Follow .agents/skills/record/SKILL.md in this repository: build the record page and open it.
+Gemini CLI cannot draw HTML in the chat, so use step 2 (or step 3 in a cloud session).
+{{args}}
+"""

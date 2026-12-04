@@ -6,6 +6,7 @@ These files are blank, copyable forms. They are never read as career evidence. C
 |---|---|
 | [grouped-collection/records.md](grouped-collection/records.md) | A new grouped collection, and the blank role, experience, outcome and education blocks for any grouped file |
 | [organization/](organization/) (roles.md, projects.md, experiences.md) | One employer with many stories that needs its own folder |
+| [skill-report.md](skill-report.md) | A skill or tool the user rated themselves (normally written by `tools/onboarding.py`) |
 
 Conventions:
 

@@ -18,6 +18,7 @@ Grouped collections hold several roles in one file. An employer with many storie
 - [Work experience](experience/records.md): jobs and client engagements.
 - [Education and credentials](education/records.md): degrees, diplomas, certificates and licenses.
 - [Additional experience](additional/records.md): volunteering, teaching, side projects, creative work, sport and anything else that shows what you can do.
+- [Skills and tools you rated](skills/records.md): your own 0–3 ratings from the skills review. Your statement, not a story; it backs plain tool-use asks only.
 
 When you add a collection, list it here with one line on what it holds.
 

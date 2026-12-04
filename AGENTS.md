@@ -36,7 +36,7 @@ Reply in this order, briefly:
 
 - One sentence on what the tool does for them.
 - Where they are: the four steps above, each marked ✓ done or ○ not yet.
-- The one next step: what it does, how long it takes and what to have ready. For setup, offer to run it now. For the career record, ask them to attach or paste their CV (a résumé or LinkedIn PDF works too). If they have none, offer to start the interview without one.
+- The one next step: what it does, how long it takes and what to have ready. For setup, offer to run it now. For an empty record, offer the [first run](agents/first-run.md): attach one résumé, or several and a CV (a LinkedIn PDF works too), and it leads to a first search and a checked résumé in one sitting. If they have no document, offer to start the interview without one.
 - End with the getting-started footer below.
 
 Do not list everything the tool can do. Mention later steps only in the checklist. When a step is finished, say so and go straight to the next one with the same pattern, so the user is never left to work out what comes next.
@@ -49,6 +49,7 @@ Users may not have an app that displays Markdown, and should not need one. When 
 - Show the user's own content as it reads in the record, with headings, lists and tables. Leave out machinery the user did not ask about: IDs, backlinks, legacy fields and source paths. Show limitations, open questions and clarifications when they explain a record.
 - Showing is reading. It works in any session and changes nothing.
 - Offer one next step that fits, for example "open another role", "correct something" (which starts an information update session) or "show my preferences".
+- For the whole record ("show my record", `/record`), run `python3 tools/record_page.py` and show the page it writes the way [cards are shown](agents/job-search.md#showing-the-cards). It lays out the story, roles with their stories, education, rated skills, preferences and search setup, and shows what is still empty.
 
 ## Authority and evidence
 
@@ -102,7 +103,7 @@ Whenever you interview the user (their story, a clarification, preferences). The
 
 ## Filling the career record
 
-New users start with an empty skeleton. When the user asks for help filling it, work as an information update session (the request is the authorization, limited to career/, source-material/ and Curriculum-Vitae.md). The [sample person](examples/sample-person/README.md) shows the finished structure; use it as a pattern for structure only and never copy its content.
+New users start with an empty skeleton and usually fill it through the [first run](agents/first-run.md): import, skills review, search setup. The steps below are the full career interview, which goes deeper; offer it after the first résumé, or when the user asks for it. When the user asks for help filling it this way, work as an information update session (the request is the authorization, limited to career/, source-material/ and Curriculum-Vitae.md). The [sample person](examples/sample-person/README.md) shows the finished structure; use it as a pattern for structure only and never copy its content.
 
 1. **Import what exists.** Ask for their CV and recent résumés and cover letters.
    - Save an exact text snapshot of the CV as `source-material/cv/Curriculum-Vitae.<YYYY-MM-DD>.md`, dated the day of import, and use that date as each imported record's `source_revision`. Never edit the snapshot.
@@ -182,14 +183,15 @@ Getting started ([Getting the user started](#getting-the-user-started)):
 ---
 
 **Progress:** ✓ Setup · ○ Career record · ○ Search (optional) · ○ First application  
-**Next:** send my CV · start without a CV  
+**Next:** send my résumé or CV · start without one  
 **Also:** show me a sample record · set up my search  
 **Session:** Getting started (read-only) · Git 9f8b150  
 Or reply in your own words.
 ```
 
-- **Next** holds only the one next step: **run setup** when setup is not ready; **send my CV** · **start without a CV** when the record is empty; **set up my search** · **paste a job posting** when the record is filled.
+- **Next** holds only the one next step: **run setup** when setup is not ready; **send my résumé or CV** · **start without one** when the record is empty; **set up my search** · **paste a job posting** when the record is filled.
 - **Also:** **show me a sample record** (the [sample person](examples/sample-person/README.md)) until the record is filled, and **set up my search** while it is not set up and not in Next.
+- During the [first run](agents/first-run.md#first-run-footer), the Progress line tracks its five steps instead.
 
 **Casing:** Title Case for labels and session names; lowercase for descriptors in parentheses; sentence case for stage steps and change items; reply words as the user would type them; role titles exactly as posted.
 
@@ -218,6 +220,7 @@ This file is always in force. Before producing one of these, read its modules in
 | H: handoff | [agents/handoff.md](agents/handoff.md) · [agents/writing/plain-language.md](agents/writing/plain-language.md) |
 | A: archive application | [agents/archive.md](agents/archive.md) · [applications/README.md](applications/README.md) |
 | T: tracker: log a reply, show my applications | [agents/archive.md](agents/archive.md#logging-replies) · [tracker/README.md](tracker/README.md) |
+| First run: import résumés or a CV, skills review, search setup, first search and résumé | [agents/first-run.md](agents/first-run.md) · [agents/information-update.md](agents/information-update.md) · [schema](schema/experience-schema.md) · [agents/evaluation.md](agents/evaluation.md#self-reported-skills). At the search and build steps, also the Search and Stage 2 rows |
 | U: information update, including filling the record and applying a handoff | [agents/information-update.md](agents/information-update.md) · [schema](schema/experience-schema.md) · [agents/writing/plain-language.md](agents/writing/plain-language.md) when revising accounts |
 | Template: building a custom template from the user's examples | [templates/custom/README.md](templates/custom/README.md) · [templates/resume/style-guide.md](templates/resume/style-guide.md) |
 
@@ -239,8 +242,10 @@ Python 3 scripts in [tools/](tools/README.md) do the mechanical work so the agen
 | `resume_check.py` | The screening-software and job-term check; `build_resume.py` runs it for you |
 | `proof_report.py` | Build the proof report from a résumé's snapshot |
 | `tracker.py` | Record archived applications and their replies; `status` lists them, `validate` checks them; `board` and `serve` show the queue; `update-queue` ends a search |
+| `onboarding.py` | First run: build the skills-review and search-setup pages from a draft, then `import-review` and `apply-search` write the user's answers into the record |
+| `record_page.py` | Build one page that shows the whole career record ("show my record") |
 | `conditions.py` | Check a posting's location, workplace and travel against the search criteria, for search and Stage 1 |
-| `job-search/tools/` | The search pipeline: `pipeline.py` (plan, candidates, freeze, result, top-up, cards, decide, export), `hiringcafe.py` (reading HiringCafe responses) and `jd_ingest.py` (the source guard for job-description keys) |
+| `job-search/tools/` | The search pipeline: `pipeline.py` (plan, candidates, freeze, result, top-up, cards, decide, export, diagnose), `hiringcafe.py` (reading HiringCafe responses) and `jd_ingest.py` (the source guard for job-description keys) |
 | `agent_bundle.py` | Bundle these rules for chat tools that cannot open files |
 
 ## Working style

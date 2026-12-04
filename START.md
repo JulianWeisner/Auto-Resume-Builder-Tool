@@ -25,22 +25,33 @@ In a cloud tool such as Codex cloud, put the setup command in the environment's 
 
 Want to see what a filled record looks like first? [examples/sample-person/](examples/sample-person/README.md) is a complete, made-up career.
 
-## Step 1: fill your career record (once, then keep adding)
+## Step 1: your first run (one sitting)
 
-Open your agent in the repository folder and say:
+Open your agent in the repository folder, say the line below and attach your résumé, or several résumés and your CV:
 
-> Read AGENTS.md. Help me fill my career record. Here is my CV.
+> Read START.md and follow it. Here are my résumés.
 
-The agent will:
+The first run goes from your documents to a checked résumé for a job you choose:
 
-1. **Import your CV** into records, keeping its wording as a starting point.
-2. **Ask you to tell your story in order**, starting earlier than you think. A recruiter's advice: go chronologically, leave no stone unturned, you never know what will connect you to a role.
-3. **Interview you one short question at a time,** with examples to react to (kinds of work, situations, systems, colleagues), because examples bring back memories. Skip anything you like.
-4. **Record your goals and preferences**, including standard answers to job-portal questions.
+1. **Import.** The agent turns your documents into one career timeline. Where they overlap, it merges them; where they disagree (a date, a title), it asks you.
+2. **Skills review.** A page lists your roles with skills and tools your documents may have left out, plus common ones such as Word, Excel and Teams. Rate each one with a single tap: 0 never used, 1 with guidance, 2 independently, 3 advanced. Leave the rest blank; blank earns no credit and nothing is guessed.
+3. **Search setup.** A second page offers roles and fields drawn from your résumé, a few clearly marked **Recommended to explore**, plus where you will work and your pay. Nothing outside your choices is searched.
+4. **Search.** You get review cards for jobs that fit, best first. Say how many, and a minimum fit if you want one ("find me 10 jobs at 70% or above"). If none qualify, the agent says why and what one answer or change could do.
+5. **Résumé.** Pick a job and say **build résumé**. You get a tailored, checked PDF without entering the job again.
 
-To see what is recorded at any time, say **show my record**, or ask for one part, such as **show my career story**. The agent shows it in the conversation, so you do not need any other app.
+The pages work in any AI tool: when you finish one, press **Copy my answers** and paste them into the chat. You can say **search now** at any point to skip the rest.
 
-Do it in one long session or several short ones. Everything you add makes every later application better, and you can always add more.
+To see what is recorded at any time, say **show my record**: the agent shows your whole record as a page, or one part in the conversation, so you do not need any other app.
+
+### Go deeper (optional, any time)
+
+The first run uses what your documents say. A fuller record makes every later application better. Say **help me fill my career record** and the agent:
+
+1. **Asks you to tell your story in order**, starting earlier than you think. A recruiter's advice: go chronologically, leave no stone unturned, you never know what will connect you to a role.
+2. **Interviews you one short question at a time,** with examples to react to (kinds of work, situations, systems, colleagues), because examples bring back memories. Skip anything you like.
+3. **Records your goals and preferences**, including standard answers to job-portal questions.
+
+Do it in one long session or several short ones, and add more whenever you like.
 
 ## Step 2 (optional): choose how your documents look
 
@@ -57,12 +68,12 @@ The agent can search for jobs, score each one against your whole record and show
 
    > Set up my search.
 
-   The agent asks one question at a time: where you search from and how far you will travel, which kinds of workplace you accept, the lowest pay you would consider, and the job titles you want. It saves the answers in `career/search-criteria.yaml`.
-3. **Search.** Say **find me 10 jobs** (or any number). The agent searches, reads each full posting and scores it with the same rules as the verdict card below. You get review cards labelled Promising or Stretch; jobs that fail your conditions or fit poorly are counted but not shown.
+   The agent opens the **Refine your search** page (or, if you prefer, asks one question at a time): roles and fields, where you search from and how far you will travel, which kinds of workplace you accept, and the pay you want. It saves the answers in `career/search-criteria.yaml`.
+3. **Search.** Say **find me 10 jobs** (or any number), and add a minimum if you like: **find me 10 jobs at 70% or above**. The agent searches, reads each full posting and scores it with the same rules as the verdict card below. You get review cards labelled Promising or Stretch; jobs that fail your conditions or fit poorly are counted but not shown.
 4. **Choose.** Mark each card Interested or Pass, then say **update queue** (send the **Download my choices** file if the agent asks for it). Your Interested jobs join your queue.
 5. **Work the queue.** Say **show my queue**. Each job has **Build résumé**, which starts Step 4 at the résumé, and **Drop**, for one you no longer want.
 
-Where the cards and the queue appear depends on your AI tool: in a Claude app they are drawn in the conversation; in Claude Code, Codex or Gemini CLI on your computer they open as a page in your browser; in a cloud session the agent sends them as a file to open. Shortcuts: `/queue`, `/drop` and `/update-queue` in Claude Code and Gemini CLI, `$queue`, `$drop` and `$update-queue` in Codex.
+Where the cards and the queue appear depends on your AI tool: in a Claude app they are drawn in the conversation; in Claude Code, Codex or Gemini CLI on your computer they open as a page in your browser; in a cloud session the agent sends them as a file to open. Shortcuts: `/queue`, `/drop`, `/update-queue` and `/record` in Claude Code and Gemini CLI, `$queue`, `$drop`, `$update-queue` and `$record` in Codex.
 
 ## Step 4: apply for jobs in three replies
 

@@ -24,6 +24,24 @@ Use the current accounts, role windows, limitations and clarifications in the ca
 
 Every score above 0 cites at least one career record ID; with nothing to cite, the score is 0. The user's confirmed recollections count as evidence once they are in a record; independent corroboration is not required. Keep uncertainty and attribution of metrics in what you write. Work in another industry does not automatically cap a demonstrated capability at 3. Do not infer a capability the records only touch from adjacent work (for example shipped AI features from AI planning documents, or managing managers from leading a team). A gap in the record is a reason to ask, not proof that the user lacks the capability.
 
+### Self-reported skills
+
+The skills review records the user's own 0–3 ratings as `skill_report` records ([schema](../schema/experience-schema.md#self-reported-skills)). A rating is user-confirmed testimony, so it can be cited like any record without a story. The rating sets a ceiling, not a score: an onboarding rating of 3 does not become an evaluation score of 3 by itself. Score what the self-report shows against the ask, as the rubric above does for any record: a report that directly meets the ask (for example "uses Excel independently" against "proficient in Excel") scores 3; one that meets it only partly scores lower.
+
+| Rating | Highest score it supports on its own |
+|---|---|
+| 3 Advanced or 2 Independently | 3: direct use, no stated result |
+| 1 With guidance | 1 |
+| 0 Never used | 0 |
+
+- It backs only a plain ask to use or know a skill or tool ("experience with Excel", "familiar with Jira"). For an ask about duration, scope or results ("5+ years of SQL", "built financial models in Excel"), score from experience records; a rating adds nothing beyond a stated `years_of_use` the user gave.
+- Match the level the ask states. An "advanced" or "expert" ask is met directly only by a rating of 3; a rating of 2 against it scores 2 at most.
+- A self-report never earns 4. Cite an experience or outcome record for that, and the cap no longer applies once one is cited.
+- A suggested skill the user skipped has no record and earns nothing; never infer it from a related tool or role.
+- A role-scoped rating (`associated_roles`) can place the skill in that role's window; a profile-level rating cannot.
+- `pipeline.py` and `jd_key.py` reject a score above these limits when every cited record is a self-report.
+- When a self-report is the only support for an ask that matters to a specific job or résumé line, ask the user one question for an example, duration or result; the answer belongs in a handoff.
+
 ## Classifying asks
 
 Classify every selected ask by these rules before rating it. The tag prefix records the classification, and the prefix sets the weight.
