@@ -7,6 +7,7 @@
 <div class="wrap">
   <form class="panel" id="f" onsubmit="return false">
     <h1>Refine your search</h1>
+    <div class="handbar" id="hb-top"></div>
 
     <details><summary>Location</summary>
       <label class="field">Where you search from (city, state)<input type="text" name="center"></label>
@@ -57,9 +58,10 @@
 
     <div><h2>First search preview</h2><p id="preview"></p></div>
     <p class="warnbox" id="problem" hidden></p>
-    <div class="btns"><button class="main" type="button" id="go">Search jobs</button></div>
+    <div><h2>Ready? Hand your choices to your agent</h2>
+      <p class="lede">Copy your answers and paste them into your chat to save them and start the search.</p></div>
+    <div class="handbar bottom" id="hb-bottom"></div>
   </form>
-  <section class="panel handover" id="handover" hidden></section>
 </div>
 <script>
 /*ANSWERS_JS*/
@@ -119,10 +121,11 @@ function update() {
   const p = problem(a); $("#problem").hidden = !p; $("#problem").textContent = p;
 }
 $("#f").addEventListener("input", update); $("#f").addEventListener("change", update); update();
-$("#go").onclick = () => {
-  const a = answers(), p = problem(a);
-  if (p) { update(); return; }
-  handOver(a, "my-search-setup.json", "My search setup. Please save it and start the search.");
-};
+const sbar = {collect: answers, problem, filename: "my-search-setup.json",
+  intro: () => "My search setup. Please save it and start the search.",
+  status: a => problem(a) || "Ready to search"};
+handBar($("#hb-top"), sbar);
+handBar($("#hb-bottom"), sbar);
+$("#f").addEventListener("input", refreshBars); $("#f").addEventListener("change", refreshBars);
 </script>
 </html>
