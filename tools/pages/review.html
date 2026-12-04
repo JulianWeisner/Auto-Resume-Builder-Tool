@@ -8,7 +8,7 @@
   <header class="panel">
     <h1>Upload and validate</h1>
     <p class="lede">Review your roles and add what your documents left out. Rate anything you have used:
-      <b>0</b> never used · <b>1</b> with guidance · <b>2</b> independently · <b>3</b> advanced. Blank skips it and earns no credit.
+      <b>0</b> never used · <b>1</b> with help or guidance · <b>2</b> on my own · <b>3</b> advanced. Blank skips it and earns no credit.
       Tap a rating again to clear it.</p>
     <p class="muted" id="imported"></p>
   </header>
@@ -27,7 +27,8 @@
 <script>
 /*ANSWERS_JS*/
 const DATA = /*DATA*/null;
-const WORDS = ["Never used", "With guidance", "Independently", "Advanced"];
+// Short words for the page (they fit a phone); the record keeps the full labels (onboarding.py RATINGS).
+const WORDS = ["Never", "With help", "On my own", "Advanced"];
 const rated = new Map();   // key "skill|role" -> {skill, category, role, rating}
 const $ = (s, el = document) => el.querySelector(s);
 let uid = 0;
@@ -130,8 +131,6 @@ const bar = {
 };
 handBar($("#hb-top"), bar);
 handBar($("#hb-bottom"), bar);
-$("#hb-top").insertAdjacentHTML("afterbegin",
-  `<p class="legend">${WORDS.map((w, n) => `<span><b>${n}</b> ${w}</span>`).join("")}<span>Blank skips</span></p>`);
 document.addEventListener("input", e => { if (e.target.closest("[data-note], #corrections")) refreshBars(); });
 </script>
 </html>
