@@ -1,32 +1,52 @@
 // Hand the page's answers back to the agent in any AI tool: copy and paste into the chat (works
 // everywhere), download a file, or send them straight to the chat where the host allows it.
-function handOver(answers, filename, intro) {
-  const text = intro + "\n" + JSON.stringify(answers);
-  const box = document.getElementById("handover");
-  box.hidden = false;
-  box.innerHTML = `<h2>Last step: hand your answers to your agent</h2>
-    <p class="lede">Copy them and paste them into your chat. Nothing is sent anywhere else.</p>
-    <div class="btns"><button class="main" id="copy" type="button">Copy my answers</button>
-    <button class="alt" id="dl" type="button">Download my answers</button>
-    ${typeof window.sendPrompt === "function" ? '<button class="alt" id="send" type="button">Send to the chat</button>' : ""}</div>
-    <p class="note" id="hnote" aria-live="polite"></p>
-    <details><summary>Show the text</summary><textarea readonly></textarea></details>`;
-  const area = box.querySelector("textarea");
-  area.value = text;
-  const note = m => { box.querySelector("#hnote").textContent = m; };
-  box.querySelector("#copy").onclick = async () => {
-    try { await navigator.clipboard.writeText(text); note("Copied. Paste it into your chat."); }
-    catch { box.querySelector("details").open = true; area.focus(); area.select();
-            note("Select the text below, copy it, and paste it into your chat."); }
-  };
-  box.querySelector("#dl").onclick = () => {
-    const a = Object.assign(document.createElement("a"),
-      {href: URL.createObjectURL(new Blob([text], {type: "application/json"})), download: filename});
-    document.body.append(a); a.click(); a.remove();
-    note(`Downloaded ${filename}. Attach it in your chat, or tell your agent where it is.`);
-  };
-  const send = box.querySelector("#send");
-  if (send) send.onclick = () => { window.sendPrompt(text); note("Sent."); };
-  box.scrollIntoView({behavior: "smooth", block: "start"});
-}
+// Every hand-over bar is live from the start and copies the answers as they are at that moment.
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]));
+const HAND_BARS = [];
+
+// opts: collect() -> answers; filename; intro(answers) -> first line; problem(answers) -> "" or why not yet;
+// status(answers) -> short progress text shown in every bar.
+function handBar(el, opts) {
+  const send = typeof window.sendPrompt === "function";
+  el.innerHTML = `<div class="hb-row"><span class="hb-status" aria-live="polite"></span>
+    <span class="btns"><button class="main" type="button" data-hb="copy">Copy my answers</button>
+    <button class="alt" type="button" data-hb="dl">Download</button>
+    ${send ? '<button class="alt" type="button" data-hb="send">Send to the chat</button>' : ""}</span></div>
+    <p class="note" data-hb="note" aria-live="polite"></p>
+    <details data-hb="fallback" hidden><summary>Show the text</summary><textarea readonly></textarea></details>`;
+  const note = m => { el.querySelector("[data-hb=note]").textContent = m; };
+  const text = () => {
+    const a = opts.collect(), why = opts.problem ? opts.problem(a) : "";
+    if (why) { note(why); return null; }
+    return opts.intro(a) + "\n" + JSON.stringify(a);
+  };
+  el.querySelector("[data-hb=copy]").onclick = async () => {
+    const t = text(); if (t === null) return;
+    try { await navigator.clipboard.writeText(t); note("Copied. Paste it into your chat."); }
+    catch {
+      const box = el.querySelector("[data-hb=fallback]"), area = box.querySelector("textarea");
+      box.hidden = false; box.open = true; area.value = t; area.focus(); area.select();
+      note("Select the text below, copy it, and paste it into your chat.");
+    }
+  };
+  el.querySelector("[data-hb=dl]").onclick = () => {
+    const t = text(); if (t === null) return;
+    const a = Object.assign(document.createElement("a"),
+      {href: URL.createObjectURL(new Blob([t], {type: "application/json"})), download: opts.filename});
+    document.body.append(a); a.click(); a.remove();
+    note(`Downloaded ${opts.filename}. Attach it in your chat, or tell your agent where it is.`);
+  };
+  if (send) el.querySelector("[data-hb=send]").onclick = () => {
+    const t = text(); if (t === null) return;
+    window.sendPrompt(t); note("Sent.");
+  };
+  HAND_BARS.push({el, opts});
+  refreshBars();
+}
+
+function refreshBars() {
+  for (const {el, opts} of HAND_BARS) {
+    el.querySelector(".hb-status").textContent = opts.status ? opts.status(opts.collect()) : "";
+    el.querySelector("[data-hb=note]").textContent = "";
+  }
+}
