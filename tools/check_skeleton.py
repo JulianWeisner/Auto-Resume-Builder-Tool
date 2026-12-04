@@ -50,6 +50,7 @@ SKELETON_FILES = {
     "career/experience/records.md",
     "career/education/records.md",
     "career/additional/records.md",
+    "career/skills/records.md",
     "source-material/README.md",
     "source-material/journal.md",
     "source-material/cv/README.md",

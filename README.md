@@ -162,6 +162,7 @@ Two settings files are left out on purpose, because you may have added your own 
 | [schema/](schema/experience-schema.md) | How the career record is organized | Tool |
 | [career/](career/README.md) | Your career record: index, story, preferences, vocabulary, contact details and collections of records | **Yours** |
 | [career/_templates/](career/_templates/README.md) | Blank, copyable records | Tool |
+| [career/skills/](career/skills/records.md) | Skills and tools you rated in the skills review | **Yours** |
 | [agents/](agents/) | The agent's modules: the shared evaluation standard, career informed search, Stage 1 evaluation, Stage 2 résumé and screening check, Stage 3 letters and answers, handoff, archive, information update, and the writing guides | Tool |
 | [templates/](templates/README.md) | Default résumé and cover-letter templates and style guides | Tool |
 | [templates/custom/](templates/custom/README.md) | Your own templates, built from examples you like | **Yours** |
@@ -173,7 +174,7 @@ Two settings files are left out on purpose, because you may have added your own 
 | [tracker/](tracker/README.md) | The application tracker's and queue's rules | Tool |
 | [tracker/events/](tracker/events/README.md) | Your applications' events: applied, replies, interviews | **Yours** |
 | [tools/](tools/README.md) | Scripts the agent runs (Python 3; [setup](tools/README.md#setup-once)) | Tool |
-| [examples/](examples/sample-person/README.md) | A made-up sample career, also used by the tests | Tool |
+| [examples/](examples/sample-person/README.md) | A made-up sample career, also used by the tests, and a made-up [first-run test person](examples/first-run-test/README.md) with résumés and postings | Tool |
 
 ## Contributing to the tool
 

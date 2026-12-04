@@ -193,7 +193,7 @@ class EventStoreTests(unittest.TestCase):
 
 class ShortcutTests(unittest.TestCase):
     """The shortcuts for Claude Code (.claude/skills), Codex (.agents/skills) and Gemini CLI (.gemini/commands)."""
-    SKILLS = ("queue", "drop", "update-queue")
+    SKILLS = ("queue", "drop", "update-queue", "record")
 
     def test_claude_and_codex_skills_are_identical(self):
         for name in self.SKILLS:

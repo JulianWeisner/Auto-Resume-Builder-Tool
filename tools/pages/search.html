@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>/*CSS*/</style>
+<div class="wrap">
+  <form class="panel" id="f" onsubmit="return false">
+    <h1>Refine your search</h1>
+    <div class="handbar" id="hb-top"></div>
+
+    <details><summary>Location</summary>
+      <label class="field">Where you search from (city, state)<input type="text" name="center"></label>
+      <div class="row"><label class="field">How far for hybrid or on-site (miles)<input type="number" name="radius_miles" min="1"></label>
+        <label class="field">Name for your area (optional)<input type="text" name="local_region" placeholder="NYC metro"></label></div>
+    </details>
+
+    <div><h2>Target roles</h2><p class="muted">From your résumé</p></div>
+    <div class="chips" id="roles"></div>
+    <input type="text" name="more_roles" placeholder="Other roles, separated by commas">
+
+    <div><h2>Fields to explore</h2><p class="muted">From your résumé</p></div>
+    <div class="chips" id="fields"></div>
+    <input type="text" name="more_fields" placeholder="Other fields, separated by commas">
+
+    <details class="panel rec" id="recbox" open><summary>Recommended to explore</summary>
+      <p class="muted">Close to your experience, but not on your résumé. Unchecked unless you choose them.</p>
+      <div id="recs" style="display:grid;gap:10px"></div>
+    </details>
+
+    <h2>Where and how</h2>
+    <div class="chips">
+      <label class="chip"><input type="checkbox" name="wp" value="remote"> Remote</label>
+      <label class="chip"><input type="checkbox" name="wp" value="hybrid"> Hybrid</label>
+      <label class="chip"><input type="checkbox" name="wp" value="onsite"> On-site</label>
+    </div>
+    <label class="field" id="remote_region">Remote region<input type="text" name="remote_region"></label>
+    <label class="field" id="local_region_show">Hybrid or on-site region<input type="text" name="local_view" readonly></label>
+
+    <h2>Compensation</h2>
+    <div class="row"><label class="field">Minimum<input type="number" name="minimum" min="0"></label>
+      <label class="field">Target (optional)<input type="number" name="target" min="0"></label></div>
+    <label class="field">Pay basis<select name="basis"><option value="year">USD per year</option>
+      <option value="hour">USD per hour</option><option value="month">USD per month</option></select></label>
+    <label class="opt"><input type="checkbox" name="include_undisclosed"><span>Include jobs with undisclosed pay</span></label>
+
+    <details><summary>Exclusions and other preferences</summary>
+      <label class="field">Employers to leave out (commas)<input type="text" name="exclude_employers"></label>
+      <label class="field">Most travel you accept (% of the time)<input type="number" name="travel_percent_max" min="0" max="100"></label>
+      <label class="opt"><input type="checkbox" name="relocation"><span>I would relocate for the right role</span></label>
+    </details>
+
+    <details><summary>This search</summary>
+      <div class="row"><label class="field">Cards to show<input type="number" name="cards" min="1" max="50"></label>
+        <label class="field">Only show jobs at or above (%)<input type="number" name="min_fit" min="1" max="100" placeholder="no minimum"></label></div>
+      <p class="muted">Applies to this search only.</p>
+    </details>
+
+    <div><h2>First search preview</h2><p id="preview"></p></div>
+    <p class="warnbox" id="problem" hidden></p>
+    <div><h2>Ready? Hand your choices to your agent</h2>
+      <p class="lede">Copy your answers and paste them into your chat to save them and start the search.</p></div>
+    <div class="handbar bottom" id="hb-bottom"></div>
+  </form>
+</div>
+<script>
+/*ANSWERS_JS*/
+const D = /*DATA*/null;
+const $ = (s, el = document) => el.querySelector(s);
+const F = $("#f").elements;
+const chip = (name, v, on) => `<label class="chip"><input type="checkbox" name="${name}" value="${esc(v)}" ${on ? "checked" : ""}> ${esc(v)}</label>`;
+$("#roles").innerHTML = (D.roles || []).map(r => chip("role", r.title, r.checked)).join("");
+$("#fields").innerHTML = (D.fields || []).map(f => chip("field", f.name, f.checked)).join("");
+$("#recs").innerHTML = (D.recommended || []).map((r, i) => `<label class="opt"><input type="checkbox" name="rec" value="${i}">
+  <span><b>${esc(r.name)}</b></span><small>${r.kind === "field" ? "Field" : "Role"} · ${esc(r.reason)}</small></label>`).join("");
+if (!(D.recommended || []).length) $("#recbox").hidden = true;
+F.center.value = D.center || ""; F.radius_miles.value = D.radius_miles || 25; F.local_region.value = D.local_region || "";
+F.remote_region.value = D.remote_region || "United States";
+for (const w of F.wp) w.checked = (D.workplaces || []).includes(w.value);
+F.minimum.value = D.minimum ?? ""; F.target.value = D.target ?? ""; F.basis.value = D.basis || "year";
+F.include_undisclosed.checked = D.include_undisclosed !== false;
+F.exclude_employers.value = (D.exclude_employers || []).join(", ");
+F.travel_percent_max.value = D.travel_percent_max ?? ""; F.relocation.checked = !!D.relocation;
+F.cards.value = D.cards || 10; F.min_fit.value = D.min_fit ?? "";
+
+const split = s => s.split(",").map(x => x.trim()).filter(Boolean);
+const checked = name => [...document.querySelectorAll(`input[name=${name}]:checked`)].map(x => x.value);
+function answers() {
+  const recs = checked("rec").map(i => D.recommended[+i]);
+  return {kind: "search-setup", version: 1, next: "search",
+    roles: [...checked("role"), ...split(F.more_roles.value)], fields: [...checked("field"), ...split(F.more_fields.value)],
+    recommended: recs.map(r => ({kind: r.kind || "role", name: r.name})),
+    workplaces: checked("wp"), center: F.center.value.trim(), radius_miles: +F.radius_miles.value || 25,
+    local_region: F.local_region.value.trim(), remote_region: F.remote_region.value.trim(),
+    minimum: F.minimum.value === "" ? null : +F.minimum.value, target: F.target.value === "" ? null : +F.target.value,
+    basis: F.basis.value, include_undisclosed: F.include_undisclosed.checked,
+    exclude_employers: split(F.exclude_employers.value),
+    travel_percent_max: F.travel_percent_max.value === "" ? null : +F.travel_percent_max.value,
+    relocation: F.relocation.checked, cards: +F.cards.value || 10, min_fit: F.min_fit.value === "" ? null : +F.min_fit.value};
+}
+function problem(a) {
+  if (!a.roles.length && !a.recommended.some(r => r.kind === "role")) return "Choose at least one role.";
+  if (!a.workplaces.length) return "Choose remote, hybrid or on-site.";
+  if (a.workplaces.some(w => w !== "remote") && !a.center) return "Hybrid or on-site needs a place to search from (open Location).";
+  return "";
+}
+function update() {
+  const a = answers();
+  $("#remote_region").hidden = !a.workplaces.includes("remote");
+  $("#local_region_show").hidden = !a.workplaces.some(w => w !== "remote");
+  F.local_view.value = (a.local_region || a.center || "") + (a.center ? ` · within ${a.radius_miles} miles` : "");
+  const where = [a.workplaces.includes("remote") && `Remote · ${a.remote_region || "United States"}`,
+    a.workplaces.some(w => w !== "remote") && `${a.workplaces.filter(w => w !== "remote").map(w => w === "onsite" ? "On-site" : "Hybrid").join(" or ")} · ${a.local_region || a.center || "?"}`]
+    .filter(Boolean).join(" or ");
+  const roles = [...a.roles, ...a.recommended.filter(r => r.kind === "role").map(r => r.name)];
+  const fields = [...a.fields, ...a.recommended.filter(r => r.kind === "field").map(r => r.name)];
+  const pay = a.minimum != null ? `Minimum ${a.minimum.toLocaleString()} USD/${a.basis}` : "No pay minimum";
+  $("#preview").textContent = [roles.join(", ") || "No roles yet", fields.length && "Fields: " + fields.join(", "), where, pay,
+    a.include_undisclosed ? "Include undisclosed pay" : "Posted pay only",
+    `${a.cards} cards` + (a.min_fit ? ` at ${a.min_fit}%+` : "")].filter(Boolean).join(" · ");
+  const p = problem(a); $("#problem").hidden = !p; $("#problem").textContent = p;
+}
+$("#f").addEventListener("input", update); $("#f").addEventListener("change", update); update();
+const sbar = {collect: answers, problem, filename: "my-search-setup.json",
+  intro: () => "My search setup. Please save it and start the search.",
+  status: a => problem(a) || "Ready to search"};
+handBar($("#hb-top"), sbar);
+handBar($("#hb-bottom"), sbar);
+$("#f").addEventListener("input", refreshBars); $("#f").addEventListener("change", refreshBars);
+</script>
+</html>

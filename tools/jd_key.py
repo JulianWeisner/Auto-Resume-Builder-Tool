@@ -310,6 +310,20 @@ def is_condition(tag):
     return tag.rsplit("-", 1)[0] == "Cond"
 
 
+_REPORTS = []
+
+
+def _reports():
+    """Self-reported skill ratings, read once per run."""
+    if not _REPORTS:
+        _REPORTS.append(evaluation.self_reports())
+    return _REPORTS[0]
+
+
+def _cap(ids):
+    return evaluation.self_report_cap(ids, _reports())
+
+
 def load_scores(path, tags, errors, traits=None, records=None, known_ids=None):
     scores = {}
     for n, raw in enumerate(load(path), 1):
@@ -326,6 +340,10 @@ def load_scores(path, tags, errors, traits=None, records=None, known_ids=None):
         elif m[4] and known_ids is not None and [i for i in m[4].split(",") if i not in known_ids]:
             errors.append(f"scores line {n}: unknown record IDs "
                           + ", ".join(i for i in m[4].split(",") if i not in known_ids))
+        elif m[4] and known_ids is not None and m[2].isdigit() and \
+                _cap(m[4].split(",")) is not None and _cap(m[4].split(",")) < int(m[2]):
+            errors.append(f"scores line {n}: {m[1]} scores {m[2]} but cites only self-reported skills, which "
+                          f"support at most {_cap(m[4].split(','))} (agents/evaluation.md, Self-reported skills)")
         elif m[1] not in tags:
             errors.append(f"scores line {n}: unknown tag {m[1]}")
         elif is_condition(m[1]) != (not m[2].isdigit()):

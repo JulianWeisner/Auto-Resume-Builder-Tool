@@ -79,7 +79,8 @@ const list = xs => `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
 const sec = (h, body) => body ? `<div class="sec"><h3>${h}</h3>${body}</div>` : "";
 const h = DATA.hidden, n = DATA.cards.length;
 $("#tally").textContent = `${n} to review. Not shown: ${h.deprioritized} deprioritized, ` +
-  `${h.evaluation_error} not scored (incomplete, expired or old posting), ${h.excluded} excluded.`;
+  `${h.evaluation_error} not scored (incomplete, expired or old posting), ${h.excluded} excluded` +
+  (h.min_fit ? `, ${h.below_min_fit} below your ${h.min_fit}% minimum.` : ".");
 $("#foot").textContent = `Run ${DATA.run_id} · ${DATA.run_date} · career records ${DATA.commit} · run status: ${DATA.completion.status}` +
   (DATA.completion.progress ? ` · ${DATA.completion.progress}` : "");
 if (DATA.completion.status !== "complete") {
