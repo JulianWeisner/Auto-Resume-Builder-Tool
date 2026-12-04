@@ -6,11 +6,17 @@ const HAND_BARS = [];
 
 // opts: collect() -> answers; filename; intro(answers) -> first line; problem(answers) -> "" or why not yet;
 // status(answers) -> short progress text shown in every bar.
+// Inside an app's frame (a Claude app's artifact or chat view) downloads are blocked, so Download shows only
+// when the page is open in a browser tab of its own. Copy works everywhere.
+function framed() {
+  try { return window.self !== window.top; } catch { return true; }
+}
+
 function handBar(el, opts) {
-  const send = typeof window.sendPrompt === "function";
+  const send = typeof window.sendPrompt === "function", dl = !framed();
   el.innerHTML = `<div class="hb-row"><span class="hb-status" aria-live="polite"></span>
     <span class="btns"><button class="main" type="button" data-hb="copy">Copy my answers</button>
-    <button class="alt" type="button" data-hb="dl">Download</button>
+    ${dl ? '<button class="alt" type="button" data-hb="dl">Download</button>' : ""}
     ${send ? '<button class="alt" type="button" data-hb="send">Send to the chat</button>' : ""}</span></div>
     <p class="note" data-hb="note" aria-live="polite"></p>
     <details data-hb="fallback" hidden><summary>Show the text</summary><textarea readonly></textarea></details>`;
@@ -29,7 +35,7 @@ function handBar(el, opts) {
       note("Select the text below, copy it, and paste it into your chat.");
     }
   };
-  el.querySelector("[data-hb=dl]").onclick = () => {
+  if (dl) el.querySelector("[data-hb=dl]").onclick = () => {
     const t = text(); if (t === null) return;
     const a = Object.assign(document.createElement("a"),
       {href: URL.createObjectURL(new Blob([t], {type: "application/json"})), download: opts.filename});
