@@ -113,6 +113,7 @@ If you say **build résumé** without asking for the full evaluation, the agent 
 | **proof report** | Whether it can be trusted: each résumé line with the records behind it, the facts confirmed, the screening check and how it was built. Ready in seconds |
 | **handoff** | New facts from the conversation, packaged as proposed updates to your record. Nothing changes yet |
 | **update my record** (with the handoff, or in your own words) | The agent applies the updates to your career record, in a separate conversation |
+| **add my new job** (or volunteering, teaching, a certification) | The agent adds it to your record and offers the skills review for it |
 | **find me 10 jobs** / **more cards** | Review cards for new jobs that fit your career ([Step 3](#step-3-optional-find-jobs-that-fit-your-career)) |
 | **update queue** / **show my queue** / **drop** *company* | Your chosen jobs join the queue; the queue board; a job taken off the queue |
 | **I applied** | The submitted files are archived in applications/, and the [tracker](tracker/README.md) records the application |

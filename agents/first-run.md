@@ -68,6 +68,8 @@ The user picks one card ("build résumé for Acme", or Interested and update que
 
 Then offer the next step: another job from the cards, a cover letter, or the full career interview to strengthen the record.
 
+The skills review is part of every first run. In regular use it comes back only for a new item the user adds ([Rating skills for a new item](information-update.md#rating-skills-for-a-new-item)).
+
 ## Measuring the first run
 
 While testing with alpha users, keep a short log in `output/onboarding/first-run-log.md`: the clock time (from `date`) at the start, after import, after the skills review, at the first cards and at the first checked PDF; how many replies the user sent in each step; which questions changed a result or the draft; whether they found a role worth pursuing; and where they needed help. It stays outside the record.
