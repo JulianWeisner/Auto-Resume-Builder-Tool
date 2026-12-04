@@ -8,7 +8,7 @@
   <header class="panel">
     <h1>Upload and validate</h1>
     <p class="lede">Review your roles and add what your documents left out. Rate anything you have used:
-      <b>0</b> never used · <b>1</b> with help or guidance · <b>2</b> on my own · <b>3</b> advanced. Blank skips it and earns no credit.
+      <b>0</b> never used · <b>1</b> guided · <b>2</b> on my own · <b>3</b> advanced. Blank skips it and earns no credit.
       Tap a rating again to clear it.</p>
     <p class="muted" id="imported"></p>
   </header>
@@ -28,7 +28,7 @@
 /*ANSWERS_JS*/
 const DATA = /*DATA*/null;
 // Short words for the page (they fit a phone); the record keeps the full labels (onboarding.py RATINGS).
-const WORDS = ["Never", "With help", "On my own", "Advanced"];
+const WORDS = ["Never", "Guided", "On my own", "Advanced"];
 const rated = new Map();   // key "skill|role" -> {skill, category, role, rating}
 const $ = (s, el = document) => el.querySelector(s);
 let uid = 0;
