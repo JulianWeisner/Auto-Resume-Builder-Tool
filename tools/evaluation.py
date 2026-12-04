@@ -176,6 +176,39 @@ def career_repo():
     return Path(os.environ.get("ARB_CAREER_REPO") or Path(__file__).resolve().parents[1]).resolve()
 
 
+SELF_REPORT = "skill_report"
+# Highest evidence score a self-reported rating can support on its own (agents/evaluation.md,
+# Self-reported skills): 0 never used, 1 with guidance, 2 independently, 3 advanced.
+SELF_REPORT_CAP = {0: 0, 1: 1, 2: 3, 3: 3}
+_BLOCK = re.compile(r"```yaml\n(.*?)```", re.S)
+
+
+def self_reports(repo=None):
+    """{record ID: rating} for every self-reported skill record (record_type skill_report)."""
+    root = Path(repo) if repo else career_repo()
+    out = {}
+    for p in (root / "career").rglob("*.md"):
+        if "_templates" in p.parts:
+            continue
+        for block in _BLOCK.findall(p.read_text(encoding="utf-8")):
+            if not re.search(r'^record_type:\s*"?skill_report"?\s*$', block, re.M):
+                continue
+            rid = re.search(r'^id:\s*"?([^"\s]+)"?', block, re.M)
+            rating = re.search(r"^rating:\s*([0-3])\b", block, re.M)
+            if rid:
+                out[rid.group(1)] = int(rating.group(1)) if rating else 0
+    return out
+
+
+def self_report_cap(record_ids, reports):
+    """The highest score the cited records allow when every one of them is a self-report, else None
+    (any ordinary career record lifts the cap; the rubric then applies as usual)."""
+    ids = list(record_ids or [])
+    if not ids or any(r not in reports for r in ids):
+        return None
+    return max(SELF_REPORT_CAP.get(reports[r], 0) for r in ids)
+
+
 def career_ids(repo=None):
     """Every record ID in the career collections, career/_templates excluded (standard library only)."""
     root = Path(repo) if repo else career_repo()

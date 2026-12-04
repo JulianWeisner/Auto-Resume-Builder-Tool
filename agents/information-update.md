@@ -8,6 +8,12 @@ An explicit user request to update their career information authorizes changes o
 
 Follow each collection's provenance structure: longer accounts go in the [evidence journal](../source-material/journal.md); grouped collections may use inline dated clarifications (`current_clarifications`). Store testimony once and link it where needed. Preserve historical source text. Application-specific decisions do not become permanent writing rules automatically.
 
+## Rating skills for a new item
+
+After the first run, the user adds things one at a time: a new job, volunteering, teaching, a certification, a side project. Once the new record is written, offer the skills review for it in one line ("Want to rate the skills and tools you used there?"). It is optional; the user can decline or skip any row.
+
+Use the [first run's skills review](first-run.md#2-skills-review) with a draft holding only the new item: its record ID, title, organization, dates and bullets in `roles`, the tools the user named as `supported`, and three to five plausible ones as `suggested`. Leave out the common tools the user has already rated (the page marks them). Import the answers with `onboarding.py import-review` as in the first run. A rating for a credential or an additional-experience record is placed in that record the same way as a job's.
+
 ## Checks
 
 Run `python3 tools/validate.py` and resolve every error before finishing (and before committing, if the user's copy uses Git). It checks YAML, stable IDs and anchors, unfinished placeholders, reference targets, derived backlinks, registered vocabulary tags, headings, snapshot source lines, section-label accounts, links and anchors. Confirm archival snapshot preservation and that any CV edits are explicitly authorized and scoped. Keep unrelated user edits. Never rewrite Git history as cleanup. Report only actions actually completed.

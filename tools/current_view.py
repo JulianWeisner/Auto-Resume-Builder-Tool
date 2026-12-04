@@ -77,6 +77,7 @@ SHOWN = [
     "release_status", "release_context", "definition_status",
     "limitations", "current_clarifications", "scope_and_status", "evidence_notes",
     "account_basis", "verification", "tools",
+    "category", "rating", "rating_label", "years_of_use", "user_note", "recorded_on",
     "associated_roles", "associated_projects", "outcomes",
     "associated_experiences", "related_experiences",
 ]
@@ -160,6 +161,11 @@ def print_index(catalog, paths, queries):
                                    or {k: rec[k] for k in ("start", "end") if rec.get(k)})
                 flag = f"limits: {len(rec['limitations'])}" if rec.get("limitations") else ""
                 print(" | ".join(x for x in (rec["id"], rec.get("organization", ""), rec.get("title", ""), dates, flag) if x))
+                continue
+            if rec.get("record_type") == "skill_report":
+                where = ", ".join(rec.get("associated_roles") or []) or "profile"
+                print(" | ".join(x for x in (rec["id"], rec.get("title", ""), f"self-report {rec.get('rating')} "
+                                             f"({rec.get('rating_label', '')})", where) if x))
                 continue
             if rec.get("record_type") not in ("experience", "credentials") and not (queries and rec.get("record_type") == "outcome"):
                 continue
