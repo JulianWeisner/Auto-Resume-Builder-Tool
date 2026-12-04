@@ -18,8 +18,10 @@ work_authorization:
 
 # One entry per field you count years in. start: the month you count from (YYYY-MM). terms: the words
 # postings use for the field ("years of operations"). rule: what counts and what does not.
+# The search setup page asks for these (About you); you can also say "record my years in operations".
 tenure: {}
 #  operations:
+#    field: operations
 #    start: 2017-03
 #    terms: [operations, supply chain]
 #    rule: "Operations roles from March 2017, including the contract year; not the internship."

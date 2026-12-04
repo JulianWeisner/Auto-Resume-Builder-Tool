@@ -50,6 +50,21 @@
       <label class="opt"><input type="checkbox" name="relocation"><span>I would relocate for the right role</span></label>
     </details>
 
+    <details open id="aboutbox"><summary>About you</summary>
+      <p class="muted">Used for job-portal questions and to check the years postings ask for. Leave anything blank and you will be asked when it matters. Saved for every search.</p>
+      <div class="row"><label class="field">Authorized to work in the US?<select name="authorized"><option value="">Not answered</option>
+          <option value="yes">Yes</option><option value="no">No</option></select></label>
+        <label class="field">Need visa sponsorship, now or later?<select name="sponsorship"><option value="">Not answered</option>
+          <option value="no">No</option><option value="yes">Yes</option></select></label></div>
+      <label class="field">A "U.S. person" for export-control rules? (US citizens and permanent residents are)<select name="us_person">
+        <option value="">Not answered</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+      <h3>Years of experience</h3>
+      <p class="muted">For each field you count years in: the month you started counting and what counts. The years are worked out for every search, so they never go stale.</p>
+      <div id="tenure" style="display:grid;gap:12px"></div>
+      <button class="alt" type="button" id="addfield">Add a field</button>
+      <label class="field">Who have you managed? (optional)<input type="text" name="managed" placeholder="6 shift supervisors, 2019 to 2023; have not managed managers"></label>
+    </details>
+
     <details><summary>This search</summary>
       <div class="row"><label class="field">Cards to show<input type="number" name="cards" min="1" max="50"></label>
         <label class="field">Only show jobs at or above (%)<input type="number" name="min_fit" min="1" max="100" placeholder="no minimum"></label></div>
@@ -82,6 +97,25 @@ F.include_undisclosed.checked = D.include_undisclosed !== false;
 F.exclude_employers.value = (D.exclude_employers || []).join(", ");
 F.travel_percent_max.value = D.travel_percent_max ?? ""; F.relocation.checked = !!D.relocation;
 F.cards.value = D.cards || 10; F.min_fit.value = D.min_fit ?? "";
+const FX = D.facts || {};
+F.authorized.value = FX.authorized || ""; F.sponsorship.value = FX.sponsorship || ""; F.us_person.value = FX.us_person || "";
+F.managed.value = FX.managed || "";
+function tenureRow(t = {}) {
+  const div = document.createElement("div"); div.className = "tenure";
+  div.innerHTML = `<div class="row"><label class="field">Field<input type="text" data-k="field" value="${esc(t.field)}" placeholder="operations"></label>
+    <label class="field">Counting from<input type="month" data-k="start" value="${esc(t.start)}"></label></div>
+    <div class="row"><label class="field">Other names postings use (commas)<input type="text" data-k="terms" value="${esc((t.terms || []).join(", "))}" placeholder="for example warehouse operations"></label>
+    <label class="field">What counts<input type="text" data-k="rule" value="${esc(t.rule)}" placeholder="All operations roles; not the internship"></label></div>
+    ${t.suggested ? '<small class="muted">Suggested from your record: check the month and what counts.</small>' : ""}`;
+  $("#tenure").appendChild(div);
+}
+(FX.tenure || []).forEach(tenureRow);
+if (!(FX.tenure || []).length) tenureRow();
+$("#addfield").onclick = () => { tenureRow(); update(); refreshBars(); };
+const tenure = () => [...document.querySelectorAll(".tenure")].map(el => {
+  const v = k => el.querySelector(`[data-k=${k}]`).value.trim();
+  return {field: v("field"), start: v("start"), terms: v("terms").split(",").map(x => x.trim()).filter(Boolean), rule: v("rule")};
+}).filter(t => t.field || t.start);
 
 const split = s => s.split(",").map(x => x.trim()).filter(Boolean);
 const checked = name => [...document.querySelectorAll(`input[name=${name}]:checked`)].map(x => x.value);
@@ -96,12 +130,17 @@ function answers() {
     basis: F.basis.value, include_undisclosed: F.include_undisclosed.checked,
     exclude_employers: split(F.exclude_employers.value),
     travel_percent_max: F.travel_percent_max.value === "" ? null : +F.travel_percent_max.value,
-    relocation: F.relocation.checked, cards: +F.cards.value || 10, min_fit: F.min_fit.value === "" ? null : +F.min_fit.value};
+    relocation: F.relocation.checked, cards: +F.cards.value || 10, min_fit: F.min_fit.value === "" ? null : +F.min_fit.value,
+    facts: {authorized: F.authorized.value, sponsorship: F.sponsorship.value, us_person: F.us_person.value,
+            tenure: tenure(), managed: F.managed.value.trim()}};
 }
 function problem(a) {
   if (!a.roles.length && !a.recommended.some(r => r.kind === "role")) return "Choose at least one role.";
   if (!a.workplaces.length) return "Choose remote, hybrid or on-site.";
   if (a.workplaces.some(w => w !== "remote") && !a.center) return "Hybrid or on-site needs a place to search from (open Location).";
+  const t = a.facts.tenure.find(t => !t.field || !t.start);
+  if (t) return t.field ? `Years of experience: add the month you started counting ${t.field}, or clear the field.`
+                        : "Years of experience: name the field for each start month.";
   return "";
 }
 function update() {

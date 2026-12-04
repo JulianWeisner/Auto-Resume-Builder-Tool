@@ -228,3 +228,13 @@ A first run asked for 10 cards at 70% or above and stopped silently at the 30-po
 **Not ported yet:** Indeed and the multi-source search (source budgets, pacing, `search_first`, the daily-limit rule), held until a real Indeed run works upstream.
 
 **Never ported:** the upstream user's facts, Director family, search titles and fields.
+
+## 2026-12-04 (third) · product first (no upstream) · About you on the search setup page, and the link check
+
+| Here | Changes |
+|---|---|
+| tools/onboarding.py, tools/pages/search.html, base.css | **About you** on the search setup page: authorized to work in the US, sponsorship, "U.S. person", years of experience per field (start month, other names postings use, what counts) and who the user has managed. `apply-search` writes them to `career/facts.yaml` before the criteria, so a wrong month stops both; a blank answer never erases a recorded fact. The agent may suggest fields and start months from the record; recorded facts win |
+| agents/first-run.md | The draft's `tenure` suggestions; authorization and management are never drafted |
+| tools/validate.py | Links inside code (fenced blocks and inline spans) are not checked, and `output/` and `out/` (local drafts, git-ignored) are skipped |
+
+Upstream may want About you for its own onboarding and the link-check fix.
