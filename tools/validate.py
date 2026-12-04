@@ -189,8 +189,9 @@ for rid, (p, d) in records.items():
 for p, t in texts.items():
     if is_template(p):
         continue
-    # Text in code (fenced blocks and `inline spans`) shows markup, it is not a link.
-    prose = re.sub(r"`[^`\n]*`", "", re.sub(r"^```.*?^```", "", t, flags=re.M | re.S))
+    # Text in code shows markup, it is not a link: inline `spans` and code blocks are skipped, except
+    # ```yaml blocks, which hold records whose links must resolve.
+    prose = re.sub(r"`[^`\n]*`", "", re.sub(r"^```(?!ya?ml\b).*?^```", "", t, flags=re.M | re.S))
     for m in re.finditer(r"\]\(([^)\s]+)\)", prose):
         url = m.group(1)
         if url.startswith(("http", "mailto")) or "{" in url:
