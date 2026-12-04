@@ -235,6 +235,6 @@ A first run asked for 10 cards at 70% or above and stopped silently at the 30-po
 |---|---|
 | tools/onboarding.py, tools/pages/search.html, base.css | **About you** on the search setup page: authorized to work in the US, sponsorship, "U.S. person", years of experience per field (start month, other names postings use, what counts) and who the user has managed. `apply-search` writes them to `career/facts.yaml` before the criteria, so a wrong month stops both; a blank answer never erases a recorded fact. The agent may suggest fields and start months from the record; recorded facts win |
 | agents/first-run.md | The draft's `tenure` suggestions; authorization and management are never drafted |
-| tools/validate.py | Links inside code (fenced blocks and inline spans) are not checked, and `output/` and `out/` (local drafts, git-ignored) are skipped |
+| tools/validate.py | Links inside code (inline spans and code blocks) are not checked; ```yaml blocks, which hold records, still are. `output/` and `out/` (local drafts, git-ignored) are skipped. The code part went upstream the same day |
 
 Upstream may want About you for its own onboarding and the link-check fix.
