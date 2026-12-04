@@ -519,6 +519,18 @@ class IntegrationTests(Workspace):
         self.assertEqual(validate_run(plain), [])
         self.assertEqual(validate_run(plain, self.store), [])
 
+    def test_20a_reingest_keeps_rendered_selections(self):
+        # A top-up re-runs extract over the whole transcript: the same text must keep its rendered map.
+        J.render(self.d, self.map)
+        kept = J.validate_dir(self.d)[0]["selections"]
+        J.write_artifact(self.d, self.art, self.norm)
+        art, _, errors = J.validate_dir(self.d)
+        self.assertEqual((errors, art["selections"]), ([], kept))
+        # Changed text never keeps old selections.
+        other, norm2 = J.ingest(self.norm + "\nOne more line about the team.", "user_paste", {})
+        J.write_artifact(self.d, other, norm2)
+        self.assertIsNone(J.validate_dir(self.d)[0].get("selections"))
+
     def test_20b_pipeline_cli(self):
         J.render(self.d, self.map)
         art = J.validate_dir(self.d)[0]

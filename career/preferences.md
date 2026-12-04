@@ -92,7 +92,7 @@ Question bank:
 | Title progression | Not recorded: decide fresh for each résumé |
 | Always include | Not recorded: include every relevant degree |
 | Include only when relevant | Not recorded |
-| Years-of-experience count | Not recorded: state no year count. When recorded, store the start date and what counts, never a fixed number; work the figure out at each build |
+| Years-of-experience count | See [facts](facts.yaml) (`tenure`: start month, the words postings use, what counts), never a fixed number; the figure is worked out at each build and search. Not recorded there: state no year count |
 | Recalled working figures | Not recorded: keep "about" and other qualifiers as the record words them |
 
 ## Documents
@@ -123,8 +123,8 @@ Standard answers for job-portal questions. They are never career achievements an
 | Salary expectations | Not recorded: ask the user. Never fill a figure, including the posted range, unless the user gives one |
 | LinkedIn | See [contact defaults](contact.json) |
 | Website or portfolio | See [contact defaults](contact.json) |
-| Authorized to work in {country} | Not recorded: ask the user |
-| Requires visa sponsorship | Not recorded: ask the user |
+| Authorized to work in {country} | See [facts](facts.yaml) (`work_authorization`). Not recorded there: ask the user |
+| Requires visa sponsorship | See [facts](facts.yaml) (`work_authorization`). Not recorded there: ask the user |
 | Location, working arrangement, travel | See [Location and working arrangement](#location-and-working-arrangement) |
 | Start date, notice period | Not recorded: ask the user |
 | How did you hear about us | Not recorded: ask the user per application |

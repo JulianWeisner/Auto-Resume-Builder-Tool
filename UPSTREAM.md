@@ -212,3 +212,19 @@ A first run asked for 10 cards at 70% or above and stopped silently at the 30-po
 | job-search/tests/test_card_targets.py | same | The exhausted-pool test now checks the reason and funnel; new tests for the fetch-limit question and the minimum fit |
 
 **Not ported yet:** upstream's per-run facts (`career/facts.yaml` computed into the plan, and `result` refusing drafts that contradict them), Indeed and the multi-source search, the field-search and source-budget changes of the same day.
+
+## 2026-12-04 (second) · upstream 3a3c6b2, 721949d, a94fcb1, 02ff124 and c9ce4e5 · facts, empty searches and plan options
+
+| Here | Upstream source | Changes |
+|---|---|---|
+| job-search/tools/intake.py, hiringcafe.py | `EMPTY_REPLIES`, `search_log` | HiringCafe's own "No jobs matched" reply is an empty search (`hiringcafe-empty`, its words under `empty_reply`), not an unrecognized response that stops the run. The funnel already names empty searches. Indeed's reply left out |
+| job-search/tools/jd_ingest.py | `write_artifact` | Re-running extract (as a top-up does) keeps the requirement map already rendered for the same posting text; changed text never keeps it |
+| job-search/tools/pipeline.py, career/search-criteria.yaml | `domain_searches`, `no_repeats`, per-family `sources` and `filters`, the source's `results_per_query` | One field search per domain was already the rule here (no family × field pairings). Added `domain_title` (or `false`), per-family `sources` (others listed in `not_planned`) and `filters` (for example `max_years_experience`), HiringCafe's `results_per_query` as the `limit` argument (template default 25), and a refusal of two identical searches. Upstream's Director family stays upstream |
+| career/facts.yaml, job-search/tools/pipeline.py | `load_facts`, `run_facts`, `fact_errors` | One empty facts file: work authorization, the fields the user counts years in, people management, degrees. `plan --run-date` computes years per field into `facts.years`; `result` refuses an authorization ask left unknown once recorded, or a note more than a year off the computed years. Generalized from upstream's fixed "years in product" to each field's own `terms`. Unrecorded facts are left out of the plan, so nothing is checked until the user records them |
+| tools/check_skeleton.py | — | `career/facts.yaml` joins the skeleton and must stay empty (checked line by line, no YAML library) |
+| career/preferences.md, career/README.md, agents/job-search.md, agents/evaluation.md, agents/stage-3-copy.md | same | Authorization, sponsorship and the years count point to the facts file; evaluators copy `facts` from plan.json instead of counting |
+| examples/sample-person/career/facts.yaml | — | Made-up facts for the sample person, used by the tests |
+
+**Not ported yet:** Indeed and the multi-source search (source budgets, pacing, `search_first`, the daily-limit rule), held until a real Indeed run works upstream.
+
+**Never ported:** the upstream user's facts, Director family, search titles and fields.

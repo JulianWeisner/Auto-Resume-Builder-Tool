@@ -1,0 +1,34 @@
+# Facts every step uses: search evaluation, the must-have read, Stage 1, résumé summaries and job-portal
+# answers. One copy: other files point here instead of restating a fact. Firsthand statements from you,
+# not independently verified; each fact names its source (who said it and when).
+#
+# Years are never stored: `pipeline.py plan` computes them from the start months for the run date and
+# writes them to plan.json under `facts`, so an evaluator copies a number instead of counting.
+# Not career evidence: achievements stay in the records; this file holds standing facts and counting rules.
+# Empty until you record them; an empty fact is asked about, never guessed.
+
+schema_version: "1"
+
+work_authorization:
+  us: null                  # "US citizen: authorized to work in the US for any employer"
+  sponsorship_needed: null  # true or false, now or in the future
+  us_person: null           # true passes export-control "U.S. person" asks
+  outside_us: null          # work authorization in other countries, if any
+  source: null              # "You, 2026-01-15"
+
+# One entry per field you count years in. start: the month you count from (YYYY-MM). terms: the words
+# postings use for the field ("years of operations"). rule: what counts and what does not.
+tenure: {}
+#  operations:
+#    start: 2017-03
+#    terms: [operations, supply chain]
+#    rule: "Operations roles from March 2017, including the contract year; not the internship."
+#    source: "You, 2026-01-15"
+
+people_management:
+  rule: null                # "Managed 6 shift supervisors, 2019-2023; has not managed managers"
+  source: null
+
+degree:
+  rule: null                # what your degrees count for ("technical", "related discipline") and what not
+  source: null

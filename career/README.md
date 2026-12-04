@@ -8,6 +8,7 @@ Default: read-only. Records change only when you ask in words; see [AGENTS.md](.
 
 - [Career story](story.md): your whole career in plain language, newest first. Navigation for people, not evidence.
 - [Goals and preferences](preferences.md): what you want next, your motivation, working preferences and standard portal answers. Separate from achievements.
+- [Facts every step uses](facts.yaml): work authorization, the fields you count years in (start month and what counts), people management and degrees. One copy; search plans compute the years from it.
 - [Vocabulary](vocabulary.md): the function, capability and tool tags your records use.
 - [Contact defaults](contact.json): used in résumé and cover-letter headers and portal fields.
 

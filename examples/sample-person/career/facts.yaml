@@ -1,0 +1,24 @@
+# The sample person's standing facts (made up). See career/facts.yaml for the format.
+schema_version: "1"
+
+work_authorization:
+  us: "US citizen: authorized to work in the US for any employer"
+  sponsorship_needed: false
+  us_person: true
+  outside_us: null
+  source: "Sample person, career/preferences.md#application-answers"
+
+tenure:
+  operations:
+    start: 2018-03
+    terms: [operations, warehouse operations]
+    rule: "Operations roles at Northwind from March 2018."
+    source: "career/northwind/roles.md"
+
+people_management:
+  rule: "Manages 3 people at Northwind (user-confirmed)."
+  source: "career/northwind/roles.md"
+
+degree:
+  rule: null
+  source: null

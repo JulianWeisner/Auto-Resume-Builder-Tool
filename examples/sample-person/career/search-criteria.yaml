@@ -35,5 +35,6 @@ search:
 providers:
   hiringcafe:
     max_posting_age_days: posted_within_days
+    results_per_query: 25
     seniority_levels: [Mid Level, Senior Level]
     domain_industries: {grocery: [Food, Retail], freight: [Transportation]}

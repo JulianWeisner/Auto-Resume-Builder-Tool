@@ -103,6 +103,8 @@ def search_log(found, plan_doc, existing=None):
             prev["items"] += [i for i in items if i["job_id"] not in seen]  # a second page merges
             prev["results"] = len(prev["items"])
             query = next(x for x in plan_doc["searches"] if x["id"] == sid)
+            if receipt.get("empty_reply"):  # the source said "no matches": keep its words for the delivery
+                prev["empty_reply"] = receipt["empty_reply"]
             prev.setdefault("receipts", []).append({"format": receipt["format"],
                 "response_sha256": inp.get("_response_sha256"),
                 "reported_count": receipt["reported_count"], "request": inp,

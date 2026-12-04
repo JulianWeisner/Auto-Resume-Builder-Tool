@@ -431,8 +431,19 @@ def dump_json(obj):
 
 
 def write_artifact(out_dir, artifact, normalized):
+    """Write an artifact. Re-ingesting the same posting text keeps the selections already rendered for it
+    (a top-up re-runs extract over the whole transcript; the requirement maps of earlier jobs must survive).
+    A changed text never keeps old selections."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if artifact.get("selections") is None and (out / ARTIFACT_FILE).exists() and (out / TEXT_FILE).exists():
+        try:
+            old, old_text = load_artifact(out)
+        except IngestError:
+            old, old_text = {}, None
+        if old_text == normalized and old.get("selections") is not None and \
+                {k: v for k, v in old.items() if k != "selections"} == {k: v for k, v in artifact.items() if k != "selections"}:
+            artifact = {**artifact, "selections": old["selections"]}
     (out / TEXT_FILE).write_bytes(normalized.encode("utf-8"))
     (out / ARTIFACT_FILE).write_text(dump_json(artifact), encoding="utf-8")
 

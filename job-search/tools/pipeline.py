@@ -27,6 +27,7 @@ import conditions as shared_conditions
 CAREER_REPO = evaluation.career_repo()  # ARB_CAREER_REPO points it at another career folder (the tests use the sample person)
 DEFAULT_PROFILE = CAREER_REPO / "career" / "capability-profile.yaml"
 DEFAULT_CRITERIA = CAREER_REPO / "career" / "search-criteria.yaml"
+FACTS = CAREER_REPO / "career" / "facts.yaml"
 SCHEMA_VERSION = "1.3"
 DATE = re.compile(r"\d{4}-\d\d-\d\d")
 CARD_TEXT = ("business", "industry", "size", "owns", "level", "reports_to", "team")
@@ -519,7 +520,7 @@ def check_profile(profile, repo=None):
     try:
         # Evidence records only: preferences and search criteria are not evidence.
         changed = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", profile.get("career_commit", ""),
-                                  "HEAD", "--", "career", ":(exclude)career/preferences.md",
+                                  "HEAD", "--", "career", ":(exclude)career/preferences.md", ":(exclude)career/facts.yaml",
                                   ":(exclude)career/search-criteria.yaml",
                                   ":(exclude)career/capability-profile.yaml"], capture_output=True, text=True, timeout=30)
         if changed.returncode == 0 and changed.stdout.strip():
@@ -680,7 +681,111 @@ def safe_name(job_id):
     return re.sub(r"[^A-Za-z0-9_.-]", "_", job_id)
 
 
-def plan(criteria, provider="hiringcafe", target=None, min_fit=None):
+def domain_searches(search, industries):
+    """Searches by field (domains): one search per field, with the lead title (the core family's domain_title,
+    by default its first title) and the field's industry filter where the adapter maps one, else its keywords.
+    A family with domain_title: false is never used for field searches; when no family offers a title, there
+    are no field searches. Each has the id domain:<field>."""
+    families = sorted(search["role_families"], key=lambda f: f.get("tier") != "core")  # core family first
+    for fam in families:
+        t = fam.get("domain_title", fam["titles"][0])
+        if t is not False and (not isinstance(t, str) or not t.strip()):
+            raise ValueError(f"role family {fam['id']}: domain_title must be a job title or false")
+    title = next((fam.get("domain_title", fam["titles"][0]) for fam in families
+                  if fam.get("domain_title", fam["titles"][0]) is not False), None)
+    if title is None:
+        return []
+    out = []
+    for d in search.get("domains", []):
+        entry = {"id": f"domain:{d['id']}", "family": d["id"], "tier": "domain", "kind": "domain"}
+        if d["id"] in industries:
+            entry.update(text=title, industries=industries[d["id"]])
+        else:
+            entry.update(text=f"{title} {d.get('keywords', '')}".strip())
+        out.append(entry)
+    return out
+
+
+def no_repeats(searches):
+    """Saved responses are matched to the plan by search text, remote workplace and industry filter, so two
+    planned searches with the same key would be indistinguishable: refuse the plan and name both."""
+    import hiringcafe
+    seen = {}
+    for q in searches:
+        key = hiringcafe.search_key(q["text"], q.get("workplace"), q.get("industries"))
+        if key in seen:
+            raise ValueError(f"searches {seen[key]} and {q['id']} are the same search; give one family a different title")
+        seen[key] = q["id"]
+
+
+def load_facts(path=None):
+    """career/facts.yaml, or {} when the file is missing."""
+    path = Path(path or FACTS)
+    if not path.exists():
+        return {}
+    import yaml
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def recorded(value):
+    """A fact counts as recorded when any of its values is filled (source alone does not count)."""
+    if isinstance(value, dict):
+        return any(recorded(v) for k, v in value.items() if k != "source")
+    return value not in (None, "", [], {})
+
+
+def run_facts(facts, run_date):
+    """The facts an evaluator copies for one run: years in each recorded field at run_date (one decimal),
+    computed from its start month, with the words postings use for it, plus the standing facts as written.
+    Years are never stored in the facts file. Unrecorded facts are left out."""
+    day = datetime.date.fromisoformat(str(run_date)[:10])
+    out, years = {}, {}
+    for key, t in (facts.get("tenure") or {}).items():
+        if isinstance(t, dict) and t.get("start"):
+            y, m = (int(x) for x in str(t["start"]).split("-")[:2])
+            months = (day.year - y) * 12 + day.month - m
+            years[key] = {"years": round(months / 12, 1), "since": f"{y}-{m:02d}",
+                          "terms": t.get("terms") or [key.replace("-", " ")]}
+    if years:
+        out["years"] = years
+    for key in ("work_authorization", "people_management", "degree"):
+        if recorded(facts.get(key)):
+            out[key] = facts[key]
+    return out
+
+
+AUTH_ASK = re.compile(r"authoriz\w* to work|work authoriz|sponsor|u\.?s\.? person|export.control|citizen", re.I)
+
+
+def years_pattern(term):
+    """'6 years of operations', '6+ years of experience in operations', '6 in operations'."""
+    return re.compile(r"(\d+(?:\.\d+)?)\+?\s*(?:years?\s+(?:of\s+)?(?:experience\s+)?(?:in\s+)?|(?:of|in)\s+)"
+                      + re.escape(term) + r"\b", re.I)
+
+
+def fact_errors(job, facts):
+    """Requirements that contradict career/facts.yaml for this run (run_facts): a work-authorization or
+    sponsorship ask left unknown or called "not recorded" once it is recorded, or a note giving years in a
+    recorded field more than a year away from the computed figure. These facts are recorded; an evaluator
+    must not lose them."""
+    errs, prefix = [], job.get("id", "job")
+    auth = facts.get("work_authorization")
+    for r in job.get("requirements") or []:
+        note = str(r.get("evidence_note") or "")
+        if auth and AUTH_ASK.search(str(r.get("quote") or "")) and (
+                r.get("condition_status") == "unknown" or "not recorded" in note.casefold()):
+            errs.append(f"{prefix} {r.get('tag')}: work authorization is recorded in career/facts.yaml "
+                        f"({auth.get('us')}; sponsorship needed: {auth.get('sponsorship_needed')}); judge it, never 'not recorded'")
+        for key, t in (facts.get("years") or {}).items():
+            for term in t["terms"]:
+                for m in years_pattern(term).finditer(note):
+                    if abs(float(m.group(1)) - t["years"]) > 1:
+                        errs.append(f"{prefix} {r.get('tag')}: note says {m.group(1)} years in {term}; "
+                                    f"career/facts.yaml gives {t['years']} (since {t['since']})")
+    return errs
+
+
+def plan(criteria, provider="hiringcafe", target=None, min_fit=None, run_date=None):
     """The exact searches a run must perform: every title of every family, the remote pass (first title of
     each family) and every domain. Each search has a stable id the agent logs in search_log.json."""
     search, adapter = criteria["search"], (criteria.get("providers") or {}).get(provider, {})
@@ -692,39 +797,44 @@ def plan(criteria, provider="hiringcafe", target=None, min_fit=None):
     if not home:
         raise ValueError("career/search-criteria.yaml has no conditions.center yet; record where you search from")
     industries = adapter.get("domain_industries") or {}
-    core = next((f for f in search["role_families"] if f.get("tier") == "core"), search["role_families"][0])
-    lead_title = core["titles"][0]  # domain searches pair each field with the user's lead title
-    out = []
+    out, not_planned = [], []
     for fam in search["role_families"]:
+        # A family can name the only sources it is searched on (sources: [hiringcafe]) and extra search
+        # arguments for its searches (filters: {max_years_experience: 10}).
+        if fam.get("sources") and provider not in fam["sources"]:
+            not_planned.append({"family": fam["id"], "reason": f"searched only on {', '.join(fam['sources'])}"})
+            continue
+        extra = {"filters": fam["filters"]} if fam.get("filters") else {}
         for i, title in enumerate(fam["titles"], 1):
-            out.append({"id": f"{fam['id']}:{i}", "family": fam["id"], "tier": fam["tier"], "kind": "title", "text": title})
+            out.append({"id": f"{fam['id']}:{i}", "family": fam["id"], "tier": fam["tier"], "kind": "title", "text": title, **extra})
         out.append({"id": f"{fam['id']}:remote", "family": fam["id"], "tier": fam["tier"], "kind": "remote",
-                    "text": fam["titles"][0], "workplace": "Remote", "location": "United States"})
-    for d in search.get("domains", []):
-        entry = {"id": f"domain:{d['id']}", "family": d["id"], "tier": "domain", "kind": "domain"}
-        if d["id"] in industries:
-            entry.update(text=lead_title, industries=industries[d["id"]])
-        else:
-            entry.update(text=f"{lead_title} {d['keywords']}")
-        out.append(entry)
+                    "text": fam["titles"][0], "workplace": "Remote", "location": "United States", **extra})
+    out += domain_searches(search, industries)
+    per_search = adapter.get("results_per_query") or search.get("results_per_query")
     for query in out:
         query["requested_filters"] = {"search": query["text"],
             "location": query.get("location", home),
             "posted_within_days": search.get("max_posting_age_days"),
             "seniority_levels": adapter.get("seniority_levels", [])}
+        if per_search:
+            query["requested_filters"]["limit"] = per_search  # results asked for per search
         if query.get("workplace"):
             query["requested_filters"]["workplace_types"] = [query["workplace"]]
         else:
             query["requested_filters"]["radius_miles"] = radius or 50
         if query.get("industries"):
             query["requested_filters"]["industries"] = query["industries"]
+        query["requested_filters"].update(query.pop("filters", None) or {})
+    no_repeats(out)
     cards = target or search["target_cards"]
     if min_fit is not None and not (isinstance(min_fit, int) and 0 < min_fit <= 100):
         raise ValueError("minimum fit must be a whole percentage from 1 to 100")
     return {"workflow_version": 2, "criteria": criteria, "provider": provider, **card_budget(search, cards),
+            # standing facts for this run date: evaluators copy years and work authorization instead of counting
+            "facts": run_facts(load_facts(), run_date or datetime.date.today().isoformat()),
             **({"min_fit": min_fit} if min_fit else {}),
-            "max_posting_age_days": search.get("max_posting_age_days"), "results_per_query": search.get("results_per_query"),
-            "adapter": adapter, "searches": out}
+            "max_posting_age_days": search.get("max_posting_age_days"), "results_per_query": per_search,
+            "adapter": adapter, "searches": out, **({"not_planned": not_planned} if not_planned else {})}
 
 
 TIER_ORDER = {"core": 0, "strong": 1, "exploratory": 2, "broad": 3, "domain": 4}
@@ -1471,7 +1581,7 @@ USAGE = """Usage:
                                                     L1 hard gates
   pipeline.py check-profile [--profile FILE]
 Run control (a run folder holds plan.json, search_log.json, jobs.json, manifest.json, results/):
-  pipeline.py plan    [--criteria FILE] [--target N] [--min-fit P] -o plan.json
+  pipeline.py plan    [--criteria FILE] [--target N] [--min-fit P] [--run-date DATE] -o plan.json
                                        the searches; N is the number of review cards, P the user's minimum fit
                                        ("10 cards at 70%+"): only cards at P% or above count and show
   pipeline.py candidates <run dir> [--run-date DATE] [--target N]    which jobs to fetch first (writes candidates.json)
@@ -1540,7 +1650,7 @@ def main():
     if args[0] == "plan" and len(args) == 1:
         try:
             emit(plan(load_yaml(criteria_path or DEFAULT_CRITERIA), target=int(target) if target else None,
-                      min_fit=int(min_fit) if min_fit else None))
+                      min_fit=int(min_fit) if min_fit else None, run_date=run_date))
         except ValueError as e:
             print(f"plan: {e}", file=sys.stderr)
             return 1
@@ -1625,6 +1735,9 @@ def main():
         run_day = load_json(rd / "manifest.json")["run_date"] if (rd / "manifest.json").exists() else run_date
         errs = check_job(job, run_day, career_ids(), rd / "artifacts" if manifest.get("evaluation_policy") else None) if run_day else ["no run date: freeze first or pass --run-date"]
         errs.extend(enforce_l1(job, base, manifest, rd / "artifacts"))
+        if run_day and job.get("status") != "evaluation_error":
+            plan_facts = load_json(rd / "plan.json").get("facts") if (rd / "plan.json").exists() else None
+            errs.extend(fact_errors(job, plan_facts if plan_facts is not None else run_facts(load_facts(), run_day)))
         if manifest.get("l1_rules"):
             for ask in job["requirements"]:
                 if ask.get("mandatory") and (ask.get("mandatory_basis") != "explicit" or ask.get("kind") == "do"):
