@@ -186,3 +186,15 @@ The search toolkit, its shared conditions, the queue's local board server and th
 | tracker/README.md, AGENTS.md, START.md, README.md, tools/README.md, tools/check_skeleton.py | same | Queue routine, local board and shortcut table; search and queue routing rows; job-search/runs/ and the criteria are user data; Step 3 in START.md; the update command adds job-search and the shortcut folders. The skeleton guard lets verbatim public postings in test fixtures keep the employer's published email address |
 
 **Not ported:** upstream's calibration set (real postings scored against the owner's records and estimates) and the regression set's saved judgments (they cite the owner's records); the agent half of the regression cases is not tested here. Upstream's search criteria and capability profile (personal).
+
+## 2026-12-04 · upstream 7ecc98f · the card number is a goal
+
+A first run asked for 10 cards at 70% or above and stopped silently at the 30-posting fetch limit with 1 card. It looked like only one job existed.
+
+| Here | Upstream source | Changes |
+|---|---|---|
+| job-search/tools/pipeline.py | same (`card_progress`, `top_up`, `funnel`, `missing_records`, `stop_reason`, `plan --min-fit`, `top-up --more`) | At the fetch limit `top-up` answers `ask` with the reason, a funnel from searches to cards and options (keep going, broaden, a career interview when 40%+ of scored asks are gaps with no record). `--more` raises the limit by one first batch. `--min-fit P`: only cards at P% fit or more count. Upstream's history filter and multi-source parts left out (not ported yet) |
+| agents/job-search.md, job-search/README.md | same | The number is a goal; the delivery's first line says why a short run stopped and how far it looked; a career interview is the "record more" option |
+| job-search/tests/test_card_targets.py | same | The exhausted-pool test now checks the reason and funnel; new tests for the fetch-limit question and the minimum fit |
+
+**Not ported yet:** upstream's per-run facts (`career/facts.yaml` computed into the plan, and `result` refusing drafts that contradict them), Indeed and the multi-source search, the field-search and source-budget changes of the same day.

@@ -99,7 +99,48 @@ class CardTargets(unittest.TestCase):
         self.fetch(first["selected"], ["Promising", "Deprioritize", "Deprioritize"])
         (self.d / "manifest.json").write_text(json.dumps(P.freeze(json.loads((self.d / "jobs.json").read_text()), "r", "2026-11-17", "a" * 40)))
         done = P.top_up(self.d)
-        self.assertEqual((done["action"], done["reason"]), ("none", "search results exhausted; 1 of 4 cards"))
+        self.assertEqual(done["action"], "none")
+        self.assertEqual(done["reason"], "every usable listing from the 2 searches was fetched (1 returned nothing); 1 of 4 cards")
+        self.assertTrue(done["options"][0].startswith("broaden"))
+        self.assertEqual({k: done["funnel"][k] for k in ("searches_run", "empty_searches", "listings", "usable", "fetched", "cards")},
+                         {"searches_run": 2, "empty_searches": 1, "listings": 3, "usable": 3, "fetched": 3, "cards": 1})
+
+    def evaluated_batch(self, ids, labels, fits=None):
+        self.fetch(ids, labels)
+        for i, fit in zip(ids, fits or [None] * len(ids)):
+            f = self.d / "results" / f"hiringcafe_{i}.json"
+            r = json.loads(f.read_text())
+            r.update(fit_percent=fit, requirements=[{"kind": "want", "score": 0, "record_ids": []},
+                                                    {"kind": "want", "score": 3, "record_ids": ["X"]}])
+            f.write_text(json.dumps(r))
+        (self.d / "manifest.json").write_text(json.dumps(P.freeze(json.loads((self.d / "jobs.json").read_text()), "r", "2026-11-17", "a" * 40)))
+
+    def test_the_card_number_is_a_goal_at_the_fetch_limit(self):
+        first = P.candidates(self.plan, self.log, CRITERIA, "2026-11-17", 12)  # the whole 3x limit at once
+        (self.d / "candidates.json").write_text(json.dumps(first))
+        self.evaluated_batch(first["selected"], ["Promising"] + ["Deprioritize"] * 11)
+        step = P.top_up(self.d)
+        self.assertEqual(step["action"], "ask")  # not a silent stop
+        self.assertTrue(step["reason"].startswith("fetch limit of 12 postings reached; 8 usable listings"))
+        self.assertEqual([o.split(":")[0] for o in step["options"]], ["record more", "continue", "broaden"])
+        more = P.top_up(self.d, more=True)  # the user said keep going
+        self.assertEqual((more["action"], more["fetch_cap"]), ("fetch", 18))
+        cand = json.loads((self.d / "candidates.json").read_text())
+        self.assertEqual(cand["selected"][:12], first["selected"])
+        self.assertEqual(cand["cap_extensions"][0]["added"], 6)
+
+    def test_only_cards_at_the_minimum_fit_count(self):
+        self.plan["min_fit"] = 70
+        (self.d / "plan.json").write_text(json.dumps(self.plan))
+        first = P.candidates(self.plan, self.log, CRITERIA, "2026-11-17")
+        (self.d / "candidates.json").write_text(json.dumps(first))
+        self.evaluated_batch(first["selected"], ["Promising", "Stretch", "Stretch", "Deprioritize", "Deprioritize", "Deprioritize"],
+                             [80, 72, 65, 50, 40, 30])
+        prog = P.card_progress(self.d)
+        self.assertEqual((prog["cards"], prog["cards_any_fit"]), (2, 3))
+        self.assertEqual(prog["line"], "2 of 4 cards at 70%+ ready · 6 of 6 fetched postings evaluated (3 cards at any fit)")
+        self.assertEqual(prog["missing_records"], {"asks": 12, "gaps_without_records": 6, "share": 0.5})
+        self.assertEqual(P.top_up(self.d)["action"], "fetch")
 
     def test_add_batch_refuses_changed_inputs(self):
         jobs = {"jobs": [{"id": "hiringcafe:a", "company": "A"}]}

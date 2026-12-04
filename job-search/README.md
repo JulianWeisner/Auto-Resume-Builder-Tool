@@ -40,7 +40,7 @@ Search receipts contain requested/returned filters when exposed. Each comparison
 ## Commands and files
 
 ```sh
-python3 job-search/tools/pipeline.py plan --target CARDS -o RUN/plan.json   # CARDS = review cards wanted
+python3 job-search/tools/pipeline.py plan --target CARDS [--min-fit P] -o RUN/plan.json   # CARDS = review cards wanted; P = minimum fit for a card to count
 # Host calls HiringCafe; saves original responses under RUN/searches/.
 python3 job-search/tools/hiringcafe.py searches RUN/searches RUN
 python3 job-search/tools/pipeline.py candidates RUN --run-date YYYY-MM-DD
@@ -50,7 +50,7 @@ python3 job-search/tools/pipeline.py freeze RUN/jobs.json --run-id ID --run-date
 # For each fetched job (about five at a time), write a judgment draft, then:
 python3 job-search/tools/pipeline.py result DRAFT.json --run-dir RUN
 # When every fetched job has a result: fetch the next batch, or stop (cards reached, pool exhausted, 3x cap).
-python3 job-search/tools/pipeline.py top-up RUN
+python3 job-search/tools/pipeline.py top-up RUN [--more]   # --more: the user asked to keep going past the fetch limit
 # After fetching and ingesting a top-up batch:
 python3 job-search/tools/pipeline.py freeze RUN/jobs.json --run-id ID --run-date YYYY-MM-DD --commit FULL_SHA --add -o RUN/manifest.json
 python3 job-search/tools/pipeline.py assemble RUN -o RUN/run.json
@@ -62,7 +62,7 @@ python3 job-search/tools/pipeline.py cards RUN/run.json -o RUN/cards.html
 
 Runs use schema 1.3 only (earlier versions and their fit formulas were removed; Git history keeps them). Current CLI runs use `workflow_version: 2`. Each result carries a recomputed L1 receipt. New manifests also pin `evaluation_policy: shared-2`: the same rubric, credit (score / 4), weights, fit engine, documented ±5-point adjustment and Promising / Stretch / Deprioritize label as Stage 1. Each result records `label`, `requirements_met` and `stale_posting` (older than `stale_after_days`). The cards show Promising, then Stretch; Deprioritize jobs appear only as counts. A knocked-out job keeps its fit when every ask was rated. Result creation automatically applies age, completeness, location and pay gates; unknown conditions cannot become eligible. Location, workplace and travel use the shared checker `tools/conditions.py` with the `conditions` block of `career/search-criteria.yaml` (`radius_miles` from your `center`; remote outside the US is unknown); Stage 1 runs the same checker. Manifests frozen with the older place-list rules (`metro_places`, from the upstream project) keep that matcher so they revalidate unchanged. A Cond requirement the agent marks `fail` from a source-verified posting quote excludes the job. Status checks recompute L1 and detect changed intake or stale candidate selection. Historical runs remain readable and report that L1 rules were not pinned.
 
-`pipeline.py status RUN` decides complete, partial or failed, and reports card progress (cards ready, postings evaluated, postings fetched). A run that names a card target is complete when the cards are reached, the search results are exhausted or the fetch cap (3× the cards) is reached. Older runs whose plan has `target_unique_jobs` keep the earlier rule: the target counts fetched jobs, and fewer leaves the run partial. A run that ends short because the results ran out does not prove the wider market has no jobs. `screen` remains an optional standalone inspection command. Do not overwrite a manifest (`freeze --add` only appends a top-up batch) or silently replace selected candidates.
+`pipeline.py status RUN` decides complete, partial or failed, and reports card progress (cards ready, postings evaluated, postings fetched). A run that names a card target treats it as a goal: `top-up` answers `ask` at the fetch limit (3× the cards) with the reason, the funnel from searches to cards and the options (keep going with `top-up RUN --more`, broaden, or a career interview when most scored asks are gaps with no record), and `none` when the cards are reached or the search results are exhausted. With `plan --min-fit P`, only cards at P% fit or more count toward the number. Older runs whose plan has `target_unique_jobs` keep the earlier rule: the target counts fetched jobs, and fewer leaves the run partial. A run that ends short because the results ran out does not prove the wider market has no jobs. `screen` remains an optional standalone inspection command. Do not overwrite a manifest (`freeze --add` only appends a top-up batch) or silently replace selected candidates.
 
 ## Cards and portable choices
 
