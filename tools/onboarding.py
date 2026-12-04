@@ -9,7 +9,8 @@ into the career record, so the agent never retypes them.
   onboarding.py review-page DRAFT.json -o review.html     skills review ("Upload and validate")
   onboarding.py import-review ANSWERS.json [--date D]     write the ratings to career/skills/records.md
   onboarding.py search-page DRAFT.json -o search.html     search setup ("Refine your search")
-  onboarding.py apply-search ANSWERS.json                 write the choices to career/search-criteria.yaml
+  onboarding.py apply-search ANSWERS.json [--date D]     write the choices to career/search-criteria.yaml,
+                                                          and the About you answers to career/facts.yaml
   onboarding.py catalog                                   the common skills and tools every review offers
 
 ANSWERS may be a file holding the pasted text; anything around the JSON is ignored. Writing is an
@@ -191,7 +192,34 @@ def review_data(draft, root=None):
             "existing": existing}
 
 
-def search_data(draft, criteria):
+def facts_data(facts, suggested=None):
+    """The About you answers already recorded in career/facts.yaml, for the search page. A field the user
+    has recorded wins over the agent's suggestion from the record (draft "tenure"), which is only prefilled."""
+    auth = facts.get("work_authorization") or {}
+    yes_no = lambda v: "" if v is None else ("yes" if v else "no")
+    us = str(auth.get("us") or "")
+    tenure = [{"field": t.get("field") or key.replace("-", " "), "start": str(t.get("start") or "")[:7],
+               "terms": [x for x in t.get("terms") or []
+                         if str(x).casefold() != str(t.get("field") or key.replace("-", " ")).casefold()],
+               "rule": t.get("rule") or "", "saved": True}
+              for key, t in (facts.get("tenure") or {}).items() if isinstance(t, dict)]
+    have = {slug(t["field"]) for t in tenure}
+    tenure += [{**t, "suggested": True} for t in suggested or [] if slug(t.get("field", "")) not in have]
+    return {"authorized": "" if not us else ("no" if us.lower().startswith("not") else "yes"),
+            "sponsorship": yes_no(auth.get("sponsorship_needed")), "us_person": yes_no(auth.get("us_person")),
+            "tenure": tenure, "managed": (facts.get("people_management") or {}).get("rule") or ""}
+
+
+def facts_file(root=None):
+    return Path(root or repo()) / "career/facts.yaml"
+
+
+def read_facts(root=None):
+    path = facts_file(root)
+    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+
+
+def search_data(draft, criteria, facts=None):
     cond, comp, search = criteria.get("conditions") or {}, criteria.get("compensation") or {}, criteria.get("search") or {}
     d = dict(draft)
     d.setdefault("center", cond.get("center"))
@@ -213,6 +241,7 @@ def search_data(draft, criteria):
     for t in sorted(have_titles - {str(r.get("title", "")).lower() for r in roles}):
         roles.append({"title": t, "checked": True, "saved": True})
     d["roles"] = roles
+    d["facts"] = facts_data(facts or {}, d.pop("tenure", None))
     d["kind"] = "search-setup"
     return d
 
@@ -265,7 +294,72 @@ def set_keys(text, section, values):
     return "\n".join(lines)
 
 
-def apply_search(answers, root=None):
+def set_tenure(text, entries):
+    """Replace the tenure section of facts.yaml (up to the next top-level key) with these entries."""
+    lines = text.split("\n")
+    start = next((i for i, l in enumerate(lines) if re.match(r"^tenure:", l)), None)
+    if start is None:
+        lines += ["tenure:"]
+        start = len(lines) - 1
+    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^[A-Za-z_]", lines[i])), len(lines))
+    new = ["tenure:" if entries else "tenure: {}"]
+    for t in entries:
+        new.append(f"  {t['id']}:")
+        new += [f"    {k}: {fmt(t[k])}" for k in ("field", "start", "terms", "rule", "source") if t.get(k) not in (None, "", [])]
+    lines[start:end] = new + [""]
+    return "\n".join(lines)
+
+
+def apply_facts(facts, date=None, root=None):
+    """Write the About you answers into career/facts.yaml. A blank answer leaves the recorded fact as it is;
+    the years fields on the page are the whole list (the page shows the recorded ones), so they replace it."""
+    path = facts_file(root)
+    if not path.exists():
+        raise ValueError("career/facts.yaml is missing; copy it from the tool repository")
+    day = date or datetime.date.today().isoformat()
+    source = f"You, search setup, {day}"
+    text, written = path.read_text(encoding="utf-8"), []
+    auth = {}
+    if facts.get("authorized") in ("yes", "no"):
+        auth["us"] = "Authorized to work in the US" if facts["authorized"] == "yes" else "Not authorized to work in the US"
+    for key, name in (("sponsorship", "sponsorship_needed"), ("us_person", "us_person")):
+        if facts.get(key) in ("yes", "no"):
+            auth[name] = facts[key] == "yes"
+    if auth:
+        text = set_keys(text, "work_authorization", {**auth, "source": source})
+        written.append("work authorization")
+    managed = str(facts.get("managed") or "").strip()
+    if managed:
+        text = set_keys(text, "people_management", {"rule": managed, "source": source})
+        written.append("people management")
+    entries = None
+    if "tenure" in facts:
+        entries, seen = [], set()
+        for t in facts.get("tenure") or []:
+            field = str(t.get("field") or "").strip()
+            start = str(t.get("start") or "").strip()
+            if not field or not start:
+                continue
+            m = re.fullmatch(r"(\d{4})-(\d{2})", start)
+            if not m or not 1 <= int(m.group(2)) <= 12 or start > day[:7]:
+                raise ValueError(f"years in {field}: the start must be a past month (YYYY-MM), not {start!r}")
+            fid = slug(field)
+            if fid in seen:
+                raise ValueError(f"years in {field}: the field is listed twice")
+            seen.add(fid)
+            terms = list(dict.fromkeys([field.lower()] + [x.strip().lower() for x in t.get("terms") or [] if str(x).strip()]))
+            entries.append({"id": fid, "field": field, "start": start, "terms": terms,
+                            "rule": str(t.get("rule") or "").strip(), "source": source})
+        text = set_tenure(text, entries)
+        if entries:
+            written.append("years in " + ", ".join(e["field"] for e in entries))
+    check = yaml.safe_load(text)  # the file must still parse and hold what was asked
+    assert entries is None or len(check.get("tenure") or {}) == len(entries)
+    path.write_text(text, encoding="utf-8")
+    return written
+
+
+def apply_search(answers, root=None, date=None):
     """Write the search setup into career/search-criteria.yaml. Returns the summary and the run request
     (cards and any minimum fit), which belongs to this search only and is not saved as a default."""
     if answers.get("kind") != "search-setup":
@@ -311,12 +405,15 @@ def apply_search(answers, root=None):
     text = set_keys(text, "search", search)
     check = yaml.safe_load(text)  # the file must still parse and hold exactly what was asked
     assert check["search"]["role_families"] == families and check["conditions"]["center"] == cond["center"]
+    # About you first: a wrong answer there stops before anything is written
+    facts_written = apply_facts(answers["facts"], date, root) if isinstance(answers.get("facts"), dict) else []
     path.write_text(text, encoding="utf-8")
     cards = int(answers.get("cards") or check["search"].get("target_cards") or 10)
     min_fit = int(answers["min_fit"]) if answers.get("min_fit") not in (None, "") else None
     return {"file": "career/search-criteria.yaml", "families": [f["titles"][0] for f in families],
             "domains": [d["name"] for d in domains], "workplaces": workplaces, "center": cond["center"],
             "minimum_annual_usd": comp["minimum_annual_usd"],
+            "facts": {"file": "career/facts.yaml", "recorded": facts_written} if facts_written else None,
             "this_search": {"cards": cards, "min_fit": min_fit,
                             "plan": f"pipeline.py plan --target {cards}" + (f" --min-fit {min_fit}" if min_fit else "")},
             "unsupported": ([f"remote region '{answers['remote_region']}': only US remote roles are searched; "
@@ -337,6 +434,7 @@ def main(argv=None):
     p.add_argument("--date")
     p = sub.add_parser("apply-search")
     p.add_argument("answers")
+    p.add_argument("--date")
     sub.add_parser("catalog")
     a = ap.parse_args(argv)
     try:
@@ -348,14 +446,14 @@ def main(argv=None):
                 html = page("review", review_data(draft), "Upload and validate")
             else:
                 crit = yaml.safe_load((repo() / "career/search-criteria.yaml").read_text(encoding="utf-8")) or {}
-                html = page("search", search_data(draft, crit), "Refine your search")
+                html = page("search", search_data(draft, crit, read_facts()), "Refine your search")
             Path(a.out).parent.mkdir(parents=True, exist_ok=True)
             Path(a.out).write_text(html, encoding="utf-8")
             print(f"wrote {a.out}")
         elif a.cmd == "import-review":
             print(json.dumps(import_review(load_answers(a.answers), a.date), indent=1, ensure_ascii=False))
         elif a.cmd == "apply-search":
-            print(json.dumps(apply_search(load_answers(a.answers)), indent=1, ensure_ascii=False))
+            print(json.dumps(apply_search(load_answers(a.answers), date=a.date), indent=1, ensure_ascii=False))
     except (ValueError, KeyError, json.JSONDecodeError) as e:
         print(f"onboarding: {e}", file=sys.stderr)
         return 1

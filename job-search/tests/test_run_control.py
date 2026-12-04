@@ -105,6 +105,64 @@ class RunControl(unittest.TestCase):
         food = next(s for s in pl["searches"] if s["id"] == "domain:food-beverage-cpg")
         self.assertEqual(food["industries"], ["Food"])
 
+    @unittest.skipUnless(yaml, "PyYAML needed")
+    def test_run_facts_compute_years_and_catch_lost_facts(self):
+        facts = {"tenure": {"operations": {"start": "2018-03", "terms": ["operations"]}},
+                 "work_authorization": {"us": "US citizen", "sponsorship_needed": False}}
+        f = P.run_facts(facts, "2026-12-04")
+        self.assertEqual(f["years"]["operations"], {"years": 8.8, "since": "2018-03", "terms": ["operations"]})
+        job = {"id": "j", "requirements": [
+            {"tag": "Cond-1", "quote": "Must be authorized to work in the US without sponsorship", "condition_status": "unknown"},
+            {"tag": "Cond-2", "quote": "Must be authorized to work in the US", "condition_status": "pass",
+             "evidence_note": "US citizen"},
+            {"tag": "Want-1", "quote": "7+ years", "evidence_note": "About 6.5 years of operations."},
+            {"tag": "Want-2", "quote": "8+ years", "evidence_note": "8.5 years of experience in operations since 2018."}]}
+        self.assertEqual([e.split(":")[0] for e in P.fact_errors(job, f)], ["j Cond-1", "j Want-1"])
+        self.assertEqual(P.fact_errors(job, {}), [])  # nothing recorded: nothing to check
+        # The empty template records nothing, so the plan carries no facts and nothing is checked.
+        template = P.load_yaml(sample_env.REPO / "career" / "facts.yaml")
+        self.assertEqual(P.run_facts(template, "2026-12-04"), {})
+        # The sample person's facts reach the plan, computed for the run date.
+        pl = P.plan(P.load_yaml(sample_env.CRITERIA), target=10, run_date="2026-12-04")
+        self.assertEqual(pl["facts"]["years"]["operations"]["years"], 8.8)
+        self.assertFalse(pl["facts"]["work_authorization"]["sponsorship_needed"])
+
+    @unittest.skipUnless(yaml, "PyYAML needed")
+    def test_plan_options_per_family_and_source(self):
+        base = P.load_yaml(sample_env.CRITERIA)
+        fams = base["search"]["role_families"]
+        # The source's own results per search wins over the general one and is asked for as `limit`.
+        crit = copy.deepcopy(base)
+        crit["providers"]["hiringcafe"]["results_per_query"] = 25
+        pl = P.plan(crit, target=10)
+        self.assertEqual({s["requested_filters"]["limit"] for s in pl["searches"]}, {25})
+        self.assertEqual(pl["results_per_query"], 25)
+        # A family's filters go into its searches only; a family limited to another source is not planned.
+        crit = copy.deepcopy(base)
+        crit["search"]["role_families"][0]["filters"] = {"max_years_experience": 10}
+        crit["search"]["role_families"][1]["sources"] = ["another-board"]
+        pl = P.plan(crit, target=10)
+        first, second = fams[0]["id"], fams[1]["id"]
+        self.assertTrue(all(s["requested_filters"]["max_years_experience"] == 10
+                            for s in pl["searches"] if s["family"] == first))
+        self.assertFalse(any("max_years_experience" in s["requested_filters"]
+                             for s in pl["searches"] if s["family"] != first))
+        self.assertNotIn(second, {s["family"] for s in pl["searches"]})
+        self.assertEqual(pl["not_planned"], [{"family": second, "reason": "searched only on another-board"}])
+        # domain_title: false keeps a family's title out of field searches.
+        crit = copy.deepcopy(base)
+        for fam in crit["search"]["role_families"]:
+            fam["domain_title"] = False
+        self.assertFalse([s for s in P.plan(crit, target=10)["searches"] if s["kind"] == "domain"])
+        crit["search"]["role_families"][0]["domain_title"] = "program manager"
+        self.assertTrue(all(s["text"].startswith("program manager")
+                            for s in P.plan(crit, target=10)["searches"] if s["kind"] == "domain"))
+        # Two identical searches are refused, naming both.
+        crit = copy.deepcopy(base)
+        crit["search"]["role_families"][1]["titles"].append(fams[0]["titles"][1])
+        with self.assertRaisesRegex(ValueError, "are the same search"):
+            P.plan(crit, target=10)
+
 
 class BuildResult(unittest.TestCase):
     """pipeline.build_result: the agent supplies judgments, code computes everything else."""

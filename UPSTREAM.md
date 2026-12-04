@@ -200,3 +200,41 @@ Built here first, from the first alpha user's run (Resume issues #93 and #91). U
 | job-search/tools/pipeline.py, cards.html, agents/job-search.md | `plan --min-fit P` ("10 cards at 70%+"): only cards at P% or above count and show; labels unchanged. `diagnose RUN` explains a short run: discovery problem, no results, conditions, missing evidence or below threshold, with near matches. `include_undisclosed_pay: false` excludes postings without pay. Domain searches pair each field with the user's lead title instead of a fixed "product manager" |
 | tools/record_page.py | One page showing the whole record, with empty parts explained; IDs behind a switch |
 | examples/first-run-test/ | Casey Rivera (fictional): two résumés, a CV and three postings, with what a correct first run shows |
+
+## 2026-12-04 · upstream 7ecc98f and c9ce4e5 · the card number is a goal
+
+A first run asked for 10 cards at 70% or above and stopped silently at the 30-posting fetch limit with 1 card. It looked like only one job existed.
+
+| Here | Upstream source | Changes |
+|---|---|---|
+| job-search/tools/pipeline.py | same (`card_progress`, `top_up`, `findings`, `funnel`, `missing_records`, `stop_reason`, `top-up --more`) | At the fetch limit `top-up` pauses (`ask`) with the reason, a funnel from searches to cards, findings and options (keep going, broaden, a career interview when 40%+ of scored asks are gaps with no record). `--more` (the user said keep going) lifts the limit until the cards are reached: batches are sized from the card rate so far, and the run pauses again only for a new finding. The minimum fit is this copy's own `plan --min-fit` and `is_card` (built here first, above); upstream's version of it was dropped in the merge. Upstream's history filter and multi-source parts left out |
+| agents/job-search.md, job-search/README.md | same | The number is a goal; the delivery's first line says why a short run stopped and how far it looked; a career interview is the "record more" option |
+| job-search/tests/test_card_targets.py | same | The exhausted-pool test now checks the reason and funnel; new tests for the fetch-limit question and the minimum fit |
+
+**Not ported yet:** upstream's per-run facts (`career/facts.yaml` computed into the plan, and `result` refusing drafts that contradict them), Indeed and the multi-source search, the field-search and source-budget changes of the same day.
+
+## 2026-12-04 (second) · upstream 3a3c6b2, 721949d, a94fcb1, 02ff124 and c9ce4e5 · facts, empty searches and plan options
+
+| Here | Upstream source | Changes |
+|---|---|---|
+| job-search/tools/intake.py, hiringcafe.py | `EMPTY_REPLIES`, `search_log` | HiringCafe's own "No jobs matched" reply is an empty search (`hiringcafe-empty`, its words under `empty_reply`), not an unrecognized response that stops the run. The funnel already names empty searches. Indeed's reply left out |
+| job-search/tools/jd_ingest.py | `write_artifact` | Re-running extract (as a top-up does) keeps the requirement map already rendered for the same posting text; changed text never keeps it |
+| job-search/tools/pipeline.py, career/search-criteria.yaml | `domain_searches`, `no_repeats`, per-family `sources` and `filters`, the source's `results_per_query` | One field search per domain was already the rule here (no family × field pairings). Added `domain_title` (or `false`), per-family `sources` (others listed in `not_planned`) and `filters` (for example `max_years_experience`), HiringCafe's `results_per_query` as the `limit` argument (template default 25), and a refusal of two identical searches. Upstream's Director family stays upstream |
+| career/facts.yaml, job-search/tools/pipeline.py | `load_facts`, `run_facts`, `fact_errors` | One empty facts file: work authorization, the fields the user counts years in, people management, degrees. `plan --run-date` computes years per field into `facts.years`; `result` refuses an authorization ask left unknown once recorded, or a note more than a year off the computed years. Generalized from upstream's fixed "years in product" to each field's own `terms`. Unrecorded facts are left out of the plan, so nothing is checked until the user records them |
+| tools/check_skeleton.py | — | `career/facts.yaml` joins the skeleton and must stay empty (checked line by line, no YAML library) |
+| career/preferences.md, career/README.md, agents/job-search.md, agents/evaluation.md, agents/stage-3-copy.md | same | Authorization, sponsorship and the years count point to the facts file; evaluators copy `facts` from plan.json instead of counting |
+| examples/sample-person/career/facts.yaml | — | Made-up facts for the sample person, used by the tests |
+
+**Not ported yet:** Indeed and the multi-source search (source budgets, pacing, `search_first`, the daily-limit rule), held until a real Indeed run works upstream.
+
+**Never ported:** the upstream user's facts, Director family, search titles and fields.
+
+## 2026-12-04 (third) · product first (no upstream) · About you on the search setup page, and the link check
+
+| Here | Changes |
+|---|---|
+| tools/onboarding.py, tools/pages/search.html, base.css | **About you** on the search setup page: authorized to work in the US, sponsorship, "U.S. person", years of experience per field (start month, other names postings use, what counts) and who the user has managed. `apply-search` writes them to `career/facts.yaml` before the criteria, so a wrong month stops both; a blank answer never erases a recorded fact. The agent may suggest fields and start months from the record; recorded facts win |
+| agents/first-run.md | The draft's `tenure` suggestions; authorization and management are never drafted |
+| tools/validate.py | Links inside code (fenced blocks and inline spans) are not checked, and `output/` and `out/` (local drafts, git-ignored) are skipped |
+
+Upstream may want About you for its own onboarding and the link-check fix.

@@ -64,9 +64,10 @@ def strings(value):
 
 
 # Archive payloads are historical data, not records or citations; check only the README.
+# output/ and out/ hold local drafts and renders (git-ignored), not the record.
 md_files = sorted(
     p for p in ROOT.rglob("*.md")
-    if ".git" not in p.parts
+    if ".git" not in p.parts and p.relative_to(ROOT).parts[0] not in ("output", "out")
     and (p.relative_to(ROOT).parts[0] != "applications" or p == ROOT / "applications/README.md")
 )
 texts = {p: p.read_text(encoding="utf-8") for p in md_files}
@@ -188,7 +189,9 @@ for rid, (p, d) in records.items():
 for p, t in texts.items():
     if is_template(p):
         continue
-    for m in re.finditer(r"\]\(([^)\s]+)\)", t):
+    # Text in code (fenced blocks and `inline spans`) shows markup, it is not a link.
+    prose = re.sub(r"`[^`\n]*`", "", re.sub(r"^```.*?^```", "", t, flags=re.M | re.S))
+    for m in re.finditer(r"\]\(([^)\s]+)\)", prose):
         url = m.group(1)
         if url.startswith(("http", "mailto")) or "{" in url:
             continue

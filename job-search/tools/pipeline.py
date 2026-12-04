@@ -27,6 +27,7 @@ import conditions as shared_conditions
 CAREER_REPO = evaluation.career_repo()  # ARB_CAREER_REPO points it at another career folder (the tests use the sample person)
 DEFAULT_PROFILE = CAREER_REPO / "career" / "capability-profile.yaml"
 DEFAULT_CRITERIA = CAREER_REPO / "career" / "search-criteria.yaml"
+FACTS = CAREER_REPO / "career" / "facts.yaml"
 SCHEMA_VERSION = "1.3"
 DATE = re.compile(r"\d{4}-\d\d-\d\d")
 CARD_TEXT = ("business", "industry", "size", "owns", "level", "reports_to", "team")
@@ -519,7 +520,7 @@ def check_profile(profile, repo=None):
     try:
         # Evidence records only: preferences and search criteria are not evidence.
         changed = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", profile.get("career_commit", ""),
-                                  "HEAD", "--", "career", ":(exclude)career/preferences.md",
+                                  "HEAD", "--", "career", ":(exclude)career/preferences.md", ":(exclude)career/facts.yaml",
                                   ":(exclude)career/search-criteria.yaml",
                                   ":(exclude)career/capability-profile.yaml"], capture_output=True, text=True, timeout=30)
         if changed.returncode == 0 and changed.stdout.strip():
@@ -680,7 +681,111 @@ def safe_name(job_id):
     return re.sub(r"[^A-Za-z0-9_.-]", "_", job_id)
 
 
-def plan(criteria, provider="hiringcafe", target=None, min_fit=None):
+def domain_searches(search, industries):
+    """Searches by field (domains): one search per field, with the lead title (the core family's domain_title,
+    by default its first title) and the field's industry filter where the adapter maps one, else its keywords.
+    A family with domain_title: false is never used for field searches; when no family offers a title, there
+    are no field searches. Each has the id domain:<field>."""
+    families = sorted(search["role_families"], key=lambda f: f.get("tier") != "core")  # core family first
+    for fam in families:
+        t = fam.get("domain_title", fam["titles"][0])
+        if t is not False and (not isinstance(t, str) or not t.strip()):
+            raise ValueError(f"role family {fam['id']}: domain_title must be a job title or false")
+    title = next((fam.get("domain_title", fam["titles"][0]) for fam in families
+                  if fam.get("domain_title", fam["titles"][0]) is not False), None)
+    if title is None:
+        return []
+    out = []
+    for d in search.get("domains", []):
+        entry = {"id": f"domain:{d['id']}", "family": d["id"], "tier": "domain", "kind": "domain"}
+        if d["id"] in industries:
+            entry.update(text=title, industries=industries[d["id"]])
+        else:
+            entry.update(text=f"{title} {d.get('keywords', '')}".strip())
+        out.append(entry)
+    return out
+
+
+def no_repeats(searches):
+    """Saved responses are matched to the plan by search text, remote workplace and industry filter, so two
+    planned searches with the same key would be indistinguishable: refuse the plan and name both."""
+    import hiringcafe
+    seen = {}
+    for q in searches:
+        key = hiringcafe.search_key(q["text"], q.get("workplace"), q.get("industries"))
+        if key in seen:
+            raise ValueError(f"searches {seen[key]} and {q['id']} are the same search; give one family a different title")
+        seen[key] = q["id"]
+
+
+def load_facts(path=None):
+    """career/facts.yaml, or {} when the file is missing."""
+    path = Path(path or FACTS)
+    if not path.exists():
+        return {}
+    import yaml
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def recorded(value):
+    """A fact counts as recorded when any of its values is filled (source alone does not count)."""
+    if isinstance(value, dict):
+        return any(recorded(v) for k, v in value.items() if k != "source")
+    return value not in (None, "", [], {})
+
+
+def run_facts(facts, run_date):
+    """The facts an evaluator copies for one run: years in each recorded field at run_date (one decimal),
+    computed from its start month, with the words postings use for it, plus the standing facts as written.
+    Years are never stored in the facts file. Unrecorded facts are left out."""
+    day = datetime.date.fromisoformat(str(run_date)[:10])
+    out, years = {}, {}
+    for key, t in (facts.get("tenure") or {}).items():
+        if isinstance(t, dict) and t.get("start"):
+            y, m = (int(x) for x in str(t["start"]).split("-")[:2])
+            months = (day.year - y) * 12 + day.month - m
+            years[key] = {"years": round(months / 12, 1), "since": f"{y}-{m:02d}",
+                          "terms": t.get("terms") or [key.replace("-", " ")]}
+    if years:
+        out["years"] = years
+    for key in ("work_authorization", "people_management", "degree"):
+        if recorded(facts.get(key)):
+            out[key] = facts[key]
+    return out
+
+
+AUTH_ASK = re.compile(r"authoriz\w* to work|work authoriz|sponsor|u\.?s\.? person|export.control|citizen", re.I)
+
+
+def years_pattern(term):
+    """'6 years of operations', '6+ years of experience in operations', '6 in operations'."""
+    return re.compile(r"(\d+(?:\.\d+)?)\+?\s*(?:years?\s+(?:of\s+)?(?:experience\s+)?(?:in\s+)?|(?:of|in)\s+)"
+                      + re.escape(term) + r"\b", re.I)
+
+
+def fact_errors(job, facts):
+    """Requirements that contradict career/facts.yaml for this run (run_facts): a work-authorization or
+    sponsorship ask left unknown or called "not recorded" once it is recorded, or a note giving years in a
+    recorded field more than a year away from the computed figure. These facts are recorded; an evaluator
+    must not lose them."""
+    errs, prefix = [], job.get("id", "job")
+    auth = facts.get("work_authorization")
+    for r in job.get("requirements") or []:
+        note = str(r.get("evidence_note") or "")
+        if auth and AUTH_ASK.search(str(r.get("quote") or "")) and (
+                r.get("condition_status") == "unknown" or "not recorded" in note.casefold()):
+            errs.append(f"{prefix} {r.get('tag')}: work authorization is recorded in career/facts.yaml "
+                        f"({auth.get('us')}; sponsorship needed: {auth.get('sponsorship_needed')}); judge it, never 'not recorded'")
+        for key, t in (facts.get("years") or {}).items():
+            for term in t["terms"]:
+                for m in years_pattern(term).finditer(note):
+                    if abs(float(m.group(1)) - t["years"]) > 1:
+                        errs.append(f"{prefix} {r.get('tag')}: note says {m.group(1)} years in {term}; "
+                                    f"career/facts.yaml gives {t['years']} (since {t['since']})")
+    return errs
+
+
+def plan(criteria, provider="hiringcafe", target=None, min_fit=None, run_date=None):
     """The exact searches a run must perform: every title of every family, the remote pass (first title of
     each family) and every domain. Each search has a stable id the agent logs in search_log.json."""
     search, adapter = criteria["search"], (criteria.get("providers") or {}).get(provider, {})
@@ -692,39 +797,44 @@ def plan(criteria, provider="hiringcafe", target=None, min_fit=None):
     if not home:
         raise ValueError("career/search-criteria.yaml has no conditions.center yet; record where you search from")
     industries = adapter.get("domain_industries") or {}
-    core = next((f for f in search["role_families"] if f.get("tier") == "core"), search["role_families"][0])
-    lead_title = core["titles"][0]  # domain searches pair each field with the user's lead title
-    out = []
+    out, not_planned = [], []
     for fam in search["role_families"]:
+        # A family can name the only sources it is searched on (sources: [hiringcafe]) and extra search
+        # arguments for its searches (filters: {max_years_experience: 10}).
+        if fam.get("sources") and provider not in fam["sources"]:
+            not_planned.append({"family": fam["id"], "reason": f"searched only on {', '.join(fam['sources'])}"})
+            continue
+        extra = {"filters": fam["filters"]} if fam.get("filters") else {}
         for i, title in enumerate(fam["titles"], 1):
-            out.append({"id": f"{fam['id']}:{i}", "family": fam["id"], "tier": fam["tier"], "kind": "title", "text": title})
+            out.append({"id": f"{fam['id']}:{i}", "family": fam["id"], "tier": fam["tier"], "kind": "title", "text": title, **extra})
         out.append({"id": f"{fam['id']}:remote", "family": fam["id"], "tier": fam["tier"], "kind": "remote",
-                    "text": fam["titles"][0], "workplace": "Remote", "location": "United States"})
-    for d in search.get("domains", []):
-        entry = {"id": f"domain:{d['id']}", "family": d["id"], "tier": "domain", "kind": "domain"}
-        if d["id"] in industries:
-            entry.update(text=lead_title, industries=industries[d["id"]])
-        else:
-            entry.update(text=f"{lead_title} {d['keywords']}")
-        out.append(entry)
+                    "text": fam["titles"][0], "workplace": "Remote", "location": "United States", **extra})
+    out += domain_searches(search, industries)
+    per_search = adapter.get("results_per_query") or search.get("results_per_query")
     for query in out:
         query["requested_filters"] = {"search": query["text"],
             "location": query.get("location", home),
             "posted_within_days": search.get("max_posting_age_days"),
             "seniority_levels": adapter.get("seniority_levels", [])}
+        if per_search:
+            query["requested_filters"]["limit"] = per_search  # results asked for per search
         if query.get("workplace"):
             query["requested_filters"]["workplace_types"] = [query["workplace"]]
         else:
             query["requested_filters"]["radius_miles"] = radius or 50
         if query.get("industries"):
             query["requested_filters"]["industries"] = query["industries"]
+        query["requested_filters"].update(query.pop("filters", None) or {})
+    no_repeats(out)
     cards = target or search["target_cards"]
     if min_fit is not None and not (isinstance(min_fit, int) and 0 < min_fit <= 100):
         raise ValueError("minimum fit must be a whole percentage from 1 to 100")
     return {"workflow_version": 2, "criteria": criteria, "provider": provider, **card_budget(search, cards),
+            # standing facts for this run date: evaluators copy years and work authorization instead of counting
+            "facts": run_facts(load_facts(), run_date or datetime.date.today().isoformat()),
             **({"min_fit": min_fit} if min_fit else {}),
-            "max_posting_age_days": search.get("max_posting_age_days"), "results_per_query": search.get("results_per_query"),
-            "adapter": adapter, "searches": out}
+            "max_posting_age_days": search.get("max_posting_age_days"), "results_per_query": per_search,
+            "adapter": adapter, "searches": out, **({"not_planned": not_planned} if not_planned else {})}
 
 
 TIER_ORDER = {"core": 0, "strong": 1, "exploratory": 2, "broad": 3, "domain": 4}
@@ -757,7 +867,7 @@ def title_words(text, stopwords):
     return {w for w in re.findall(r"[a-z0-9&]+", (text or "").lower()) if w not in stopwords}
 
 
-def candidates(plan_doc, log, criteria, run_date, target=None):
+def candidates(plan_doc, log, criteria, run_date, target=None, cap=None):
     """Which jobs to fetch, decided by code from the logged search results.
     Drops results posted more than max_posting_age_days before run_date (no date: kept), results whose title
     shares no word with the search's family titles once title_stopwords are ignored, and repeats of a job
@@ -767,8 +877,9 @@ def candidates(plan_doc, log, criteria, run_date, target=None):
     stop = {w.lower() for w in search.get("title_stopwords", [])}
     max_age = search.get("max_posting_age_days")
     target = target or plan_doc.get("first_batch") or plan_doc["target_unique_jobs"]
-    if plan_doc.get("fetch_cap"):
-        target = min(target, plan_doc["fetch_cap"])
+    cap = cap or plan_doc.get("fetch_cap")  # cap: the fetch limit after the user asked for more (top_up --more)
+    if cap:
+        target = min(target, cap)
     fam_titles = {f["id"]: [t for t in f["titles"]] for f in search["role_families"]}
     meta = {x["id"]: x for x in plan_doc["searches"]}
     queues, order, decisions, eligible, keys = {}, [], [], {}, {}
@@ -865,8 +976,14 @@ def add_batch(manifest, jobs_doc):
     return [j["id"] for j in added]
 
 
+def fetch_limit(pl, cand):
+    """The run's fetch limit: the plan's cap (3x the cards), or none once the user said keep going."""
+    return None if (cand or {}).get("keep_going") else pl.get("fetch_cap")
+
+
 def card_progress(run_dir):
-    """Cards ready (Promising or Stretch), jobs evaluated, jobs fetched, and whether the run can still top up."""
+    """Cards ready (Promising or Stretch, at or above the plan's min_fit when the user named one), jobs evaluated,
+    jobs fetched, whether the run can still top up, and the funnel from searches to cards for the delivery."""
     run_dir = Path(run_dir)
     m = load_json(run_dir / "manifest.json")
     pl = load_json(run_dir / "plan.json") if (run_dir / "plan.json").exists() else {}
@@ -875,40 +992,149 @@ def card_progress(run_dir):
     remaining = sum(r.get("reason") == "not reached (target met)" for r in cand.get("results", []))
     selected = len(cand.get("selected", []))
     min_fit = pl.get("min_fit")
-    out = {"target_cards": pl.get("target_cards"), "cards": sum(is_card(r, min_fit) for r in results),
-           "min_fit": min_fit,
+    shown = [r for r in results if r.get("label") in CARD_LABELS]
+    cap = fetch_limit(pl, cand)
+    out = {"target_cards": pl.get("target_cards"), "min_fit": min_fit,
+           "cards": sum(is_card(r, min_fit) for r in results), "cards_any_fit": len(shown),
            "evaluated": len(results), "fetched": len(m["jobs"]), "selected": selected,
-           "fetch_cap": pl.get("fetch_cap"), "pool_exhausted": bool(cand) and remaining == 0,
-           "cap_reached": bool(pl.get("fetch_cap")) and selected >= pl["fetch_cap"]}
+           "fetch_cap": cap or None, "pool_exhausted": bool(cand) and remaining == 0,
+           "cap_reached": bool(cap) and selected >= cap, "not_fetched": remaining,
+           "keep_going": bool(cand.get("keep_going")), "paused": cand.get("paused")}
     out["target_met"] = out["target_cards"] is not None and out["cards"] >= out["target_cards"]
     at = f" at {min_fit}%+" if min_fit else ""
     out["line"] = (f"{out['cards']} of {out['target_cards']} cards{at} ready · {out['evaluated']} of {out['fetched']} "
                    f"fetched postings evaluated")
+    if min_fit and len(shown) != out["cards"]:
+        out["line"] += f" ({len(shown)} cards at any fit)"
+    out["funnel"] = funnel(run_dir, pl, cand, out)
+    out["missing_records"] = missing_records(results)
     return out
 
 
-def top_up(run_dir):
+def funnel(run_dir, pl, cand, prog):
+    """Searches to cards in counts, so a run that ends short says how far it looked."""
+    log = load_json(run_dir / "search_log.json") if (run_dir / "search_log.json").exists() else {"searches": []}
+    ran = [e for e in log.get("searches", []) if e.get("status") == "run"]
+    counts = cand.get("counts") or {}
+    usable = len({r.get("canonical_id") for r in cand.get("results", []) if r.get("canonical_id")})
+    text = {q["id"]: q.get("text") for q in pl.get("searches") or []}
+    empty = [{"id": e["id"], "search": text.get(e["id"]),
+              "source_said": (e.get("empty_reply") or {}).get("message") or "no listings returned"}
+             for e in ran if not e.get("items")]
+    return {"searches_planned": len(pl.get("searches") or []), "searches_run": len(ran),
+            "empty_searches": len(empty), "empty": empty, "listings": counts.get("results", 0),
+            "usable": usable, "fetched": prog["fetched"], "evaluated": prog["evaluated"],
+            "cards": prog["cards_any_fit"], "at_min_fit": prog["cards"]}
+
+
+def missing_records(results):
+    """Share of scored asks that are gaps with no record to cite (score 0-1, no record_ids). A high share means
+    the career record, not the market, is holding the fit down: more searching will not fix it."""
+    asks = [a for r in results for a in r.get("requirements") or [] if a.get("kind") != "condition"
+            and a.get("score") is not None]
+    gaps = [a for a in asks if a["score"] <= 1 and not a.get("record_ids")]
+    return {"asks": len(asks), "gaps_without_records": len(gaps),
+            "share": round(len(gaps) / len(asks), 2) if asks else None}
+
+
+MIN_EVALUATED_FOR_RATE = 10  # postings evaluated before the card rate is trusted for a projection
+RECORDS_SHARE = 0.4  # share of scored asks that are gaps with no record, above which records are the bottleneck
+
+
+def findings(prog):
+    """What the evaluated postings reveal about reaching the card number, beyond the fetch limit itself:
+    records: most scored asks are gaps with no record to cite, so more postings will score low too;
+    short: at the card rate so far, the usable listings not yet fetched cannot plausibly give the cards still
+    needed. Each is (kind, plain sentence)."""
+    out, needed = [], (prog["target_cards"] or 0) - prog["cards"]
+    share = (prog.get("missing_records") or {}).get("share")
+    if share is not None and share >= RECORDS_SHARE:
+        out.append(("records", f"{round(share * 100)}% of the scored asks are gaps with no record to cite; "
+                               "telling the tool more about that experience will raise fit more than more searching"))
+    if prog["evaluated"] >= MIN_EVALUATED_FOR_RATE:
+        rate = prog["cards"] / prog["evaluated"]
+        expected = rate * prog["not_fetched"]
+        if expected < needed:
+            per = f"1 card per {round(1 / rate)} postings" if rate else "no cards yet"
+            out.append(("short", f"at the rate so far ({per}), the {prog['not_fetched']} usable listings not fetched "
+                                 f"would give about {round(expected)} more; {needed} more are needed"))
+    return out
+
+
+def stop_reason(prog, pl, found):
+    """Why the run stopped short of the cards, and what the user can choose next."""
+    if prog["pool_exhausted"]:
+        why = (f"every usable listing from the {prog['funnel']['searches_run']} searches was fetched "
+               f"({prog['funnel']['empty_searches']} returned nothing)")
+    elif prog["keep_going"]:
+        why = "kept going until something new turned up"
+    else:
+        why = (f"fetch limit of {prog['fetch_cap']} postings reached; {prog['not_fetched']} usable listings are "
+               "not fetched yet")
+    options = []
+    if any(k == "records" for k, _ in found):
+        options.append("record more: a short career interview about the experience the gaps ask for, then re-score")
+    if not prog["pool_exhausted"] and not any(k == "short" for k, _ in found):
+        options.append("keep going: pipeline.py top-up RUN --more fetches until the cards are reached, "
+                       "pausing only if something new turns up")
+    options.append("broaden: add titles, families or fields, widen the area or the posting age, then plan a new run")
+    return why + "".join(f"; {text}" for _, text in found), options
+
+
+def top_up(run_dir, more=False):
     """Extend the candidate selection after every fetched job has a result and the cards fall short.
-    The deterministic order is unchanged, so earlier picks stay; only new ids are added."""
+    The deterministic order is unchanged, so earlier picks stay; only new ids are added.
+    The card number is a goal. At the fetch limit the run pauses and asks (action "ask") with the reason, the
+    funnel and what the evaluated postings revealed. more=True records that the user said keep going: from then
+    on there is no fetch limit and each batch is sized from the card rate so far; the run pauses again only for
+    a finding that was not there when the user said it (findings), and ends when the cards are reached or the
+    results run out."""
     run_dir = Path(run_dir)
-    prog = card_progress(run_dir)
     pl = load_json(run_dir / "plan.json")
+    cand = load_json(run_dir / "candidates.json")
+    if more:
+        known = [k for k, _ in findings(card_progress(run_dir))]
+        cand["keep_going"] = {"reason": "the user asked to keep going until the cards are reached",
+                              "acknowledged": known}
+        cand.pop("paused", None)
+        (run_dir / "candidates.json").write_text(json.dumps(cand, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    prog = card_progress(run_dir)
     if prog["evaluated"] < prog["fetched"]:
         return {"action": "evaluate", "reason": "evaluate every fetched posting before topping up", **prog}
     if prog["target_met"]:
         return {"action": "none", "reason": "card target reached", **prog}
-    if prog["pool_exhausted"] or prog["cap_reached"]:
-        why = "search results exhausted" if prog["pool_exhausted"] else f"fetch cap of {pl['fetch_cap']} reached"
-        return {"action": "none", "reason": f"{why}; {prog['cards']} of {prog['target_cards']} cards", **prog}
-    cand = load_json(run_dir / "candidates.json")
+    found = findings(prog)
+    seen = set((cand.get("keep_going") or {}).get("acknowledged") or [])
+    new = [(k, t) for k, t in found if k not in seen]
+    if prog["pool_exhausted"] or prog["cap_reached"] or (prog["keep_going"] and new):
+        why, options = stop_reason(prog, pl, found if not prog["keep_going"] else new)
+        if not prog["pool_exhausted"]:
+            cand["paused"] = {"why": why, "evaluated": prog["evaluated"]}
+            (run_dir / "candidates.json").write_text(json.dumps(cand, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        return {"action": "none" if prog["pool_exhausted"] else "ask",
+                "reason": f"{why}; {prog['cards']} of {prog['target_cards']} cards", "options": options,
+                "findings": [t for _, t in found], **card_progress(run_dir)}
     needed = prog["target_cards"] - prog["cards"]
     mult = pl["criteria"]["search"].get("first_batch_multiplier", 1.5)
-    new_target = min(pl["fetch_cap"], len(cand["selected"]) + max(pl.get("top_up_min", 5), math.ceil(needed * mult)))
+    if prog["keep_going"]:
+        # size the batch from what this run has seen: cards still needed / cards per posting evaluated,
+        # at most one fetch limit's worth (3x the cards) per batch so results come back in reviewable steps
+        rate = prog["cards"] / prog["evaluated"] if prog["evaluated"] else 0
+        batch = math.ceil(needed / rate) if rate else pl.get("first_batch") or needed
+        batch = max(pl.get("top_up_min", 5), min(batch, pl.get("fetch_cap") or batch))
+    else:
+        batch = max(pl.get("top_up_min", 5), math.ceil(needed * mult))
+    new_target = len(cand["selected"]) + batch
+    cap = fetch_limit(pl, cand)
+    if cap:
+        new_target = min(cap, new_target)
     log = load_json(run_dir / "search_log.json")
-    fresh = candidates(pl, log, cand.get("selection_criteria", pl["criteria"]), cand["run_date"], new_target)
+    fresh = candidates(pl, log, cand.get("selection_criteria", pl["criteria"]), cand["run_date"], new_target, cap=new_target)
     if fresh["selected"][:len(cand["selected"])] != cand["selected"]:
         raise ValueError("deterministic selection changed; earlier picks must stay a prefix")
     fresh["batches"] = cand.get("batches", [cand["selected"]]) + [fresh["selected"][len(cand["selected"]):]]
+    if cand.get("keep_going"):
+        fresh["keep_going"] = cand["keep_going"]
     (run_dir / "candidates.json").write_text(json.dumps(fresh, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return {"action": "fetch", "fetch": fresh["batches"][-1], "new_target": new_target, **card_progress(run_dir)}
 
@@ -1179,7 +1405,7 @@ def status(run_dir, known_ids=None, expect=None):
                     partial.append(f"search {sid} {e.get('status')}: {e.get('reason') or 'no reason given'}")
             if pl.get("target_cards"):
                 prog = card_progress(run_dir)
-                if not (prog["target_met"] or prog["pool_exhausted"] or prog["cap_reached"]):
+                if not (prog["target_met"] or prog["pool_exhausted"] or prog["cap_reached"] or prog["paused"]):
                     partial.append(f"{prog['line']}; run pipeline.py top-up to fetch the next batch")
             elif len(m["jobs"]) < pl["target_unique_jobs"]:
                 partial.append(f"{len(m['jobs'])} of {pl['target_unique_jobs']} target jobs in the manifest")
@@ -1355,12 +1581,15 @@ USAGE = """Usage:
                                                     L1 hard gates
   pipeline.py check-profile [--profile FILE]
 Run control (a run folder holds plan.json, search_log.json, jobs.json, manifest.json, results/):
-  pipeline.py plan    [--criteria FILE] [--target N] [--min-fit P] -o plan.json
+  pipeline.py plan    [--criteria FILE] [--target N] [--min-fit P] [--run-date DATE] -o plan.json
                                        the searches; N is the number of review cards, P the user's minimum fit
                                        ("10 cards at 70%+"): only cards at P% or above count and show
   pipeline.py candidates <run dir> [--run-date DATE] [--target N]    which jobs to fetch first (writes candidates.json)
-  pipeline.py top-up  <run dir>                                      after a batch is evaluated: the next jobs to fetch,
-                                                                     or why the run is done (card target, pool, cap)
+  pipeline.py top-up  <run dir> [--more]                             after a batch is evaluated: the next jobs to fetch,
+                                                                     or why the run stopped (cards reached, results run out);
+                                                                     at the fetch limit it pauses and asks; --more (the user
+                                                                     said keep going) lifts the limit until the cards are
+                                                                     reached, pausing only for something new
   pipeline.py freeze  <jobs.json> --run-id ID --run-date DATE --commit SHA [--frozen] [--add] -o manifest.json
                                        --add appends a top-up batch to an existing manifest
   pipeline.py result  <draft.json> --run-dir DIR                      build, write and check one results/<job>.json
@@ -1394,7 +1623,7 @@ def main():
     expect_path, _ = take(args, "--expect")
     frozen = "--frozen" in args
     raw_args = list(args)
-    args = [a for a in args if a not in {"--frozen", "--add"}]
+    args = [a for a in args if a not in {"--frozen", "--add", "--more"}]
     show_all = "--all" in args
     args = [a for a in args if a != "--all"]
     if any(flag and not value for flag, value in ((has_art, artifacts_dir), (has_profile, profile_path),
@@ -1421,7 +1650,7 @@ def main():
     if args[0] == "plan" and len(args) == 1:
         try:
             emit(plan(load_yaml(criteria_path or DEFAULT_CRITERIA), target=int(target) if target else None,
-                      min_fit=int(min_fit) if min_fit else None))
+                      min_fit=int(min_fit) if min_fit else None, run_date=run_date))
         except ValueError as e:
             print(f"plan: {e}", file=sys.stderr)
             return 1
@@ -1506,6 +1735,9 @@ def main():
         run_day = load_json(rd / "manifest.json")["run_date"] if (rd / "manifest.json").exists() else run_date
         errs = check_job(job, run_day, career_ids(), rd / "artifacts" if manifest.get("evaluation_policy") else None) if run_day else ["no run date: freeze first or pass --run-date"]
         errs.extend(enforce_l1(job, base, manifest, rd / "artifacts"))
+        if run_day and job.get("status") != "evaluation_error":
+            plan_facts = load_json(rd / "plan.json").get("facts") if (rd / "plan.json").exists() else None
+            errs.extend(fact_errors(job, plan_facts if plan_facts is not None else run_facts(load_facts(), run_day)))
         if manifest.get("l1_rules"):
             for ask in job["requirements"]:
                 if ask.get("mandatory") and (ask.get("mandatory_basis") != "explicit" or ask.get("kind") == "do"):
@@ -1534,7 +1766,7 @@ def main():
         return 0
     if args[0] == "top-up" and len(args) == 2:
         try:
-            result = top_up(args[1])
+            result = top_up(args[1], more="--more" in raw_args)
         except ValueError as e:
             print(f"ERROR: {e}", file=sys.stderr); return 1
         emit(result)

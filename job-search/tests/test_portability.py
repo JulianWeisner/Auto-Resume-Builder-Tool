@@ -41,6 +41,19 @@ class Formats(unittest.TestCase):
         self.assertEqual(H.parse_search({"jobs": [], "count": 0}), [])
         self.assertEqual(H.parse_search("## HiringCafe job results (showing 0 of 0 matches)"), [])
 
+    def test_source_empty_reply_is_an_empty_search_in_its_own_words(self):
+        reply = ("No jobs matched that search on HiringCafe. Try broadening the location, removing a "
+                 "filter, or using more general keywords.")
+        out = I.search(reply)
+        self.assertEqual((out["items"], out["reported_count"], out["format"]), ([], 0, "hiringcafe-empty"))
+        self.assertEqual(out["empty_reply"], {"source": "hiringcafe", "message": reply})
+        plan = {"searches": [{"id": "a", "text": "product manager"}]}
+        entry = H.search_log([({"plan_id": "a"}, reply)], plan)["searches"][0]
+        self.assertEqual((entry["status"], entry["results"], entry["empty_reply"]["source"]), ("run", 0, "hiringcafe"))
+        # Anything else without listings is not an empty search.
+        with self.assertRaises(I.IntakeError):
+            I.search("No jobs here, maybe.")
+
     def test_bad_encoding_is_contained_and_original_bytes_survive(self):
         with tempfile.TemporaryDirectory() as tmp:
             d = pathlib.Path(tmp); source = d / "searches"; source.mkdir()

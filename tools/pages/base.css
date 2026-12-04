@@ -36,7 +36,7 @@ table.grid thead th { font-size: 0.78rem; color: var(--muted); font-weight: 600;
 .opt { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; }
 .opt small { grid-column: 2; color: var(--muted); }
 label.field { display: grid; gap: 4px; font-size: 0.9rem; }
-input[type=text], input[type=number], select, textarea { font: inherit; color: var(--fg); background: var(--surface);
+input[type=text], input[type=number], input[type=month], select, textarea { font: inherit; color: var(--fg); background: var(--surface);
   border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .btns { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -61,3 +61,4 @@ table.grid thead th small { display: block; font-weight: 400; font-size: 0.66rem
 .r { font-size: 0.72rem; }
 .rated-as { font-size: 0.75rem; color: var(--accent); margin-left: 4px; }
 select[data-addn] { width: auto; max-width: 9.5rem; }
+.tenure { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }

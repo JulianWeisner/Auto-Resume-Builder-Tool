@@ -24,16 +24,20 @@ search:
   top_up_batch_min: 5
   max_posting_age_days: 30
   stale_after_days: 21          # older postings move down one label (Promising to Stretch, Stretch to Deprioritize)
-  results_per_query: 10
+  results_per_query: 10          # results asked for per search, unless the source sets its own below
   # Each family is a set of job titles searched one by one, plus one remote search of its first title.
   # tier sets only the reading order (core first), never the score. Titles are search text, not claims about you.
+  # Optional per family: sources (the only sources it is searched on: [hiringcafe]), filters (extra search
+  # arguments for its searches: {max_years_experience: 10}) and domain_title (the title field searches use,
+  # or false to keep this family out of them). Two families with the same title are refused.
   role_families: []             # - {id: operations, tier: core, titles: [operations manager, warehouse operations manager]}
-  # Discovery interests, not qualifications: one query per domain.
+  # Discovery interests, not qualifications: one query per domain, with the core family's first title.
   domains: []                   # - {id: grocery, name: grocery and food retail, keywords: grocery}
   title_stopwords: [senior, sr, staff, principal, lead, head, director, manager, vice, president, vp, of, and, the, "&", ii, iii]
   exclude_employers: []
 providers:
   hiringcafe:                   # how the plan maps onto HiringCafe's search_jobs arguments
     max_posting_age_days: posted_within_days
+    results_per_query: 25       # HiringCafe's limit argument (its maximum): more listings per search, fewer top-ups
     seniority_levels: []        # any of "No Prior Experience Required", "Entry Level", "Mid Level", "Senior Level"
     domain_industries: {}       # a domain id mapped to HiringCafe industries, used instead of keywords: {grocery: [Food, Retail]}

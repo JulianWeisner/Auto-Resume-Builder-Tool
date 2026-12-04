@@ -56,6 +56,14 @@ def date(value):
         raise IntakeError(f"invalid posting date {value!r}") from e
 
 
+# Each source's own reply to a search with no matches. Only these exact openings count as "zero results".
+# Any other reply without listings stays unresolved: an unreadable or changed response must never be
+# mistaken for an empty search. A new source adds its own reply here.
+EMPTY_REPLIES = (
+    ("hiringcafe", r"No jobs matched that search on HiringCafe\b"),  # "... Try broadening the location, ..."
+)
+
+
 def search(value):
     payload = unpack(value)
     reported, returned = None, {}
@@ -75,6 +83,12 @@ def search(value):
         returned = {k: payload[k] for k in ("active_filters", "search_request", "full_results_url") if k in payload}
         fmt = "structured-jobs"
     else:
+        for source, pattern in EMPTY_REPLIES:
+            if re.match(pattern, payload):
+                # The source's own words for "no matches": a verified empty search, kept verbatim so the
+                # delivery can say which searches came back empty and why, not an unread or failed response.
+                return {"format": f"{source}-empty", "reported_count": 0, "items": [], "returned": {},
+                        "empty_reply": {"source": source, "message": payload.strip()[:300]}}
         if not payload.startswith("## HiringCafe job results"):
             raise IntakeError("unrecognized search text; no jobs is not a verified empty result")
         items = []

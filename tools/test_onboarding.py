@@ -37,6 +37,7 @@ class Onboarding(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         shutil.copytree(SAMPLE / "career", self.root / "career")
         shutil.copy2(REPO / "career/search-criteria.yaml", self.root / "career/search-criteria.yaml")
+        shutil.copy2(REPO / "career/facts.yaml", self.root / "career/facts.yaml")  # the empty facts, as a new user has
         shutil.copytree(REPO / "tools", self.root / "tools", ignore=shutil.ignore_patterns("__pycache__", "test_*"))
         self.env = {**os.environ, "ARB_CAREER_REPO": str(self.root), "RESUME_TOOL_ENV": "off"}
 
@@ -115,6 +116,52 @@ class Onboarding(unittest.TestCase):
         self.assertEqual(again["families"], ["buyer"])
         self.assertEqual(len(yaml.safe_load((self.root / "career/search-criteria.yaml").read_text())
                              ["search"]["role_families"]), 1)
+
+    def test_apply_search_records_about_you_in_facts(self):
+        import yaml
+        about = {"authorized": "yes", "sponsorship": "no", "us_person": "",
+                 "tenure": [{"field": "Operations", "start": "2016-06", "terms": ["supply chain"], "rule": "All operations roles"}],
+                 "managed": "3 analysts"}
+        out = json.loads(self.run_tool("apply-search", self.answers({**SEARCH, "facts": about}), "--date", "2026-12-04").stdout)
+        self.assertEqual(out["facts"]["recorded"], ["work authorization", "people management", "years in Operations"])
+        text = (self.root / "career/facts.yaml").read_text()
+        facts = yaml.safe_load(text)
+        auth = facts["work_authorization"]
+        self.assertEqual((auth["us"], auth["sponsorship_needed"], auth["us_person"]),
+                         ("Authorized to work in the US", False, None))  # blank stays unrecorded
+        self.assertEqual(auth["source"], "You, search setup, 2026-12-04")
+        self.assertEqual(facts["tenure"]["operations"]["terms"], ["operations", "supply chain"])
+        self.assertEqual(facts["tenure"]["operations"]["start"], "2016-06")
+        self.assertEqual(facts["people_management"]["rule"], "3 analysts")
+        self.assertIn("# true passes export-control", text)  # comments survive
+        # The plan computes the years from what the page recorded.
+        sys.path.insert(0, str(REPO / "job-search" / "tools"))
+        import pipeline
+        self.assertEqual(pipeline.run_facts(facts, "2026-12-04")["years"]["operations"]["years"], 10.5)
+        # Blank answers later never erase a recorded fact; the years list is replaced as shown.
+        self.run_tool("apply-search", self.answers({**SEARCH, "facts": {"authorized": "", "tenure": []}}))
+        facts = yaml.safe_load((self.root / "career/facts.yaml").read_text())
+        self.assertEqual(facts["work_authorization"]["us"], "Authorized to work in the US")
+        self.assertEqual(facts["tenure"], {})
+        # The page shows what is recorded, and the agent's suggestions only for fields not yet recorded.
+        self.run_tool("apply-search", self.answers({**SEARCH, "facts": about}))
+        draft = self.root / "draft.json"
+        draft.write_text(json.dumps({"roles": [], "tenure": [{"field": "operations", "start": "2015-01"},
+                                                              {"field": "Logistics", "start": "2019-03"}]}))
+        self.run_tool("search-page", str(draft), "-o", str(self.root / "search.html"))
+        html = (self.root / "search.html").read_text()
+        self.assertIn('"start": "2016-06", "terms": ["supply chain"]', html)
+        self.assertNotIn("2015-01", html)
+        self.assertIn('"field": "Logistics", "start": "2019-03", "suggested": true', html)
+
+    def test_about_you_mistakes_stop_before_anything_is_written(self):
+        before = {f: (self.root / "career" / f).read_text() for f in ("facts.yaml", "search-criteria.yaml")}
+        for tenure, why in (([{"field": "Ops", "start": "2030-01"}], "past month"),
+                            ([{"field": "Ops", "start": "2016-13"}], "past month"),
+                            ([{"field": "Ops", "start": "2016-01"}, {"field": "ops", "start": "2017-01"}], "listed twice")):
+            p = self.run_tool("apply-search", self.answers({**SEARCH, "facts": {"tenure": tenure}}), ok=False)
+            self.assertIn(why, p.stderr)
+        self.assertEqual(before, {f: (self.root / "career" / f).read_text() for f in before})
 
     def test_apply_search_needs_a_role_and_a_place(self):
         p = self.run_tool("apply-search", self.answers({**SEARCH, "roles": [], "recommended": []}), ok=False)

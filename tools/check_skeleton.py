@@ -8,7 +8,7 @@ never anyone's career data. This check enforces that:
      applications/, job-search/runs/, tracker/events/, templates/custom/, Curriculum-Vitae.md) contain only the skeleton files listed
      in SKELETON_FILES. Any other file there fails: records, CVs, PDFs, archives.
   2. Skeleton pages contain no fenced YAML records.
-  3. career/contact.json has every contact value empty.
+  3. career/contact.json has every contact value empty, and career/facts.yaml every fact.
   4. No text file anywhere contains an email address, phone number or LinkedIn
      profile URL (example.com, example.org and noreply addresses, and the
      fictional 555-0100 to 555-0199 phone range, are allowed; the sample person
@@ -47,6 +47,7 @@ SKELETON_FILES = {
     "career/vocabulary.md",
     "career/contact.json",
     "career/search-criteria.yaml",
+    "career/facts.yaml",
     "career/experience/records.md",
     "career/education/records.md",
     "career/additional/records.md",
@@ -164,6 +165,13 @@ def main(argv):
         for key, value in data.items():
             if key != "provenance" and value not in ("", None):
                 errors.append(f"career/contact.json: '{key}' must be empty in the tool repository")
+
+    facts = ROOT / "career/facts.yaml"
+    if facts.exists():  # line by line, so the check needs no YAML library: every value must be empty
+        for n, line in enumerate(facts.read_text(encoding="utf-8").splitlines(), 1):
+            m = re.match(r"\s*([\w-]+):\s*(.*)$", line.split(" #")[0] if not line.lstrip().startswith("#") else "")
+            if m and m.group(1) != "schema_version" and m.group(2).strip() not in ("", "null", "~", "{}", "[]", '""'):
+                errors.append(f"career/facts.yaml:{n}: '{m.group(1)}' must be empty in the tool repository")
 
     if errors:
         print(f"Skeleton check FAILED ({len(errors)}):")

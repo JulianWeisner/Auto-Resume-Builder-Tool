@@ -73,7 +73,7 @@ Conditions are gates, never part of the fit. Mark each condition tag `pass` (it 
 - **Remote:** a US-based or unlocated remote role passes. A remote role based outside the US is unknown (ask), because the recorded work authorization covers US roles.
 - **Workplace:** a type the user does not accept (`acceptable_workplaces`) fails.
 - **Travel:** up to `travel_percent_max` passes; more is unknown (ask), never a failure.
-- **Work authorization** and any other stated condition: judged from the posting text against the preferences. A condition that conflicts fails in both workflows: Stage 1 labels the job Deprioritize; search excludes it, citing the source-verified quote.
+- **Work authorization** and any other stated condition: judged from the posting text against [career/facts.yaml](../career/facts.yaml) (work authorization, sponsorship) and the preferences. A condition that conflicts fails in both workflows: Stage 1 labels the job Deprioritize; search excludes it, citing the source-verified quote.
 - **Pay** is a search-only filter: L1 fails a posting whose posted range tops out below `minimum_annual_usd`, and a posting without pay passes. Stage 1 shows the posted pay but does not gate on it.
 
 The checker knows US places only. Outside the US, or when the search criteria have no center yet, judge from the preferences and ask when unsure; a preference the check needs that is not recorded becomes a question, and the answer belongs in a handoff.
