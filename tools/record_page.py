@@ -2,7 +2,7 @@
 """Build one local page that shows the whole career record, so the user can see and move around it
 without a Markdown app. Read-only.
 
-The page shows the user's content: career story, roles with their experiences and outcomes, education,
+The page shows the user's content: career story, roles with their experiences and outcomes, projects, education,
 additional experience, rated skills, preferences and the search setup. IDs and record machinery stay
 hidden behind a "Show record details" switch. Empty parts say how to fill them.
 
@@ -39,13 +39,27 @@ EMPTY = "Empty until you fill it"
 e = html.escape
 
 
+FRONT = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+
+
 def load_records(root):
-    """Every record under career/ (templates excluded), with the collection file it came from."""
-    out = []
+    """Every record under career/ (templates excluded), with the collection file it came from, and the
+    employer name for each organization code (an organization folder stores only the code on its records)."""
+    out, names = [], {}
     for p in sorted((root / "career").rglob("*.md")):
         if "_templates" in p.parts:
             continue
-        for block in YAML_BLOCK.findall(p.read_text(encoding="utf-8")):
+        text = p.read_text(encoding="utf-8")
+        front = FRONT.match(text)
+        meta = yaml.safe_load(front.group(1)) if front else None
+        h1 = re.search(r"^# (.+)$", text, re.M)
+        if isinstance(meta, dict) and meta.get("organization_id"):
+            code = str(meta["organization_id"])
+            if meta.get("organization"):
+                names[code] = str(meta["organization"])
+            elif meta.get("record_type") == "role_collection" and h1 and code not in names:
+                names[code] = re.sub(r"\s+roles$", "", h1.group(1).strip(), flags=re.I)
+        for block in YAML_BLOCK.findall(text):
             try:
                 d = yaml.safe_load(block)
             except yaml.YAMLError:
@@ -53,37 +67,85 @@ def load_records(root):
             if isinstance(d, dict) and "id" in d:
                 d["_file"] = p.relative_to(root).as_posix()
                 out.append(d)
-    return out
+    for d in out:  # a record naming its employer outright beats a collection heading
+        if d.get("organization_id") and d.get("organization"):
+            names.setdefault(str(d["organization_id"]), str(d["organization"]))
+    return out, names
 
 
-def inline(text):
-    """Bold, italics, code and links; links to other files become plain text (they would not open here)."""
+def org_of(r, names):
+    if r.get("organization"):
+        return str(r["organization"])
+    code = r.get("organization_id")
+    return names.get(str(code), str(code)) if code else "Other"
+
+
+def label(r):
+    """What a link to a record says: its title, or the opening words of its account when it has none."""
+    if r.get("title"):
+        return str(r["title"])
+    words = str(r.get("current_account") or r.get("current_interpretation") or "").split()
+    return " ".join(words[:8]) + ("…" if len(words) > 8 else "") if words else "a related record"
+
+
+def anchor(r):
+    return str(r["id"]).lower()
+
+
+def link(r):
+    return f'<a class="xref" href="#{e(anchor(r))}">{e(label(r))}</a><span class="rid"> {e(str(r["id"]))}</span>'
+
+
+def prose(text, by_id):
+    """A record's text, with references to other records turned into links named after them, not IDs."""
+    t = e(str(text or ""))
+    if not by_id:
+        return t
+    ids = sorted((i for i in by_id if isinstance(i, str) and i in t), key=len, reverse=True)
+    if not ids:
+        return t
+    pat = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, ids)) + r")(?![\w-])")
+    return pat.sub(lambda m: link(by_id[m.group(1)]), t)
+
+
+def inline(text, by_id=None):
+    """Bold, italics, code and links. A link to a record goes to that record on this page, named after it;
+    other links to files become plain text (they would not open here)."""
     t = e(text)
     t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
     t = re.sub(r"(?<![\w*])\*(?!\s)(.+?)\*(?!\w)", r"<i>\1</i>", t)
     t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
     t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2" target="_blank" rel="noopener">\1</a>', t)
-    t = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r"\1", t)
+    t = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", lambda m: record_link(m.group(1), m.group(2), by_id), t)
     return t
 
 
-def markdown(text, shift=1):
+def record_link(text, target, by_id):
+    """[text](file.md#anchor) as a link on this page when the anchor names a record, else plain text."""
+    anchors = {str(i).lower(): r for i, r in (by_id or {}).items()}
+    r = anchors.get(target.rpartition("#")[2].lower()) if "#" in target else None
+    if not r:
+        return text
+    return link(r) if html.unescape(text) == str(r["id"]) else f'<a class="xref" href="#{e(anchor(r))}">{text}</a>'
+
+
+def markdown(text, shift=1, by_id=None):
     """Enough Markdown for the record's prose pages: headings, paragraphs, lists, tables and quotes."""
     out, para, lst, table = [], [], [], []
 
     def flush():
         if para:
-            out.append("<p>" + inline(" ".join(para)) + "</p>")
+            out.append("<p>" + inline(" ".join(para), by_id) + "</p>")
             para.clear()
         if lst:
-            out.append("<ul>" + "".join(f"<li>{inline(x)}</li>" for x in lst) + "</ul>")
+            out.append("<ul>" + "".join(f"<li>{inline(x, by_id)}</li>" for x in lst) + "</ul>")
             lst.clear()
         if table:
             rows = [r for r in table if not re.fullmatch(r"\|?[\s:|-]+\|?", r)]
             cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
             if cells:
-                head = "".join(f"<th>{inline(c)}</th>" for c in cells[0])
-                body = "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in r) + "</tr>" for r in cells[1:])
+                head = "".join(f"<th>{inline(c, by_id)}</th>" for c in cells[0])
+                body = "".join("<tr>" + "".join(f"<td>{inline(c, by_id)}</td>" for c in r) + "</tr>" for r in cells[1:])
                 out.append(f'<table class="t"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>')
             table.clear()
 
@@ -93,7 +155,7 @@ def markdown(text, shift=1):
         if m:
             flush()
             level = min(6, len(m.group(1)) + shift)
-            out.append(f"<h{level}>{inline(m.group(2))}</h{level}>")
+            out.append(f"<h{level}>{inline(m.group(2), by_id)}</h{level}>")
         elif s.startswith("|"):
             if para or lst:
                 flush()
@@ -104,7 +166,7 @@ def markdown(text, shift=1):
             lst.append(re.sub(r"^[-*]\s+", "", s))
         elif s.startswith(">"):
             flush()
-            out.append("<blockquote>" + inline(s.lstrip("> ")) + "</blockquote>")
+            out.append("<blockquote>" + inline(s.lstrip("> "), by_id) + "</blockquote>")
         elif not s:
             flush()
         else:
@@ -185,27 +247,59 @@ def idtag(r):
     return f'<span class="rid">{e(str(r["id"]))} · {e(r["_file"])}</span>'
 
 
-def limits(r):
+def limits(r, by_id=None):
     items = [str(x) for k in ("limitations", "scope_and_status") for x in (r.get(k) or [])]
-    return f'<div class="lim"><b>Limits:</b> {"; ".join(e(x) for x in items)}</div>' if items else ""
+    return f'<div class="lim"><b>Limits:</b> {"; ".join(prose(x, by_id) for x in items)}</div>' if items else ""
 
 
-def experience_html(x, by_id):
+def experience_html(x, by_id, shown):
+    """A story with its results. A result already shown under another story is a link back to it."""
+    shown.add(x["id"])
     outs = [by_id[o] for o in x.get("outcomes") or [] if o in by_id]
-    outcome = "".join(f'<li id="{e(o["id"].lower())}"><b>{e(o.get("title", ""))}:</b> '
-                      f'{e(str(o.get("current_interpretation") or ""))}'
-                      f'{" (" + e(str(o["measurement_period"])) + ")" if o.get("measurement_period") else ""}'
-                      f' {idtag(o)}</li>' for o in outs)
+    outcome = "".join(f'<li>{link(o)}</li>' if o["id"] in shown else outcome_html(o, by_id) for o in outs)
+    shown.update(o["id"] for o in outs)
     tools = ", ".join(map(str, x.get("tools") or []))
-    return (f'<div class="exp" id="{e(x["id"].lower())}"><h4>{e(x.get("title", ""))}</h4>'
-            f'<p>{e(str(x.get("current_account") or ""))}</p>'
+    head = f'<h4>{e(str(x["title"]))}</h4>' if x.get("title") else ""
+    return (f'<div class="exp" id="{e(anchor(x))}">{head}'
+            f'<p>{prose(x.get("current_account"), by_id)}</p>'
             + (f'<p class="muted">Tools: {e(tools)}</p>' if tools else "")
-            + (f'<ul class="out">{outcome}</ul>' if outcome else "") + limits(x) + idtag(x) + "</div>")
+            + (f'<ul class="out">{outcome}</ul>' if outcome else "") + limits(x, by_id) + idtag(x) + "</div>")
+
+
+def outcome_html(o, by_id):
+    title = f'<b>{e(str(o["title"]))}:</b> ' if o.get("title") else ""
+    period = f' ({e(str(o["measurement_period"]))})' if o.get("measurement_period") else ""
+    return (f'<li id="{e(anchor(o))}">{title}{prose(o.get("current_interpretation"), by_id)}{period}'
+            f' {idtag(o)}</li>')
+
+
+def project_html(pr, by_id, shown):
+    """A project groups stories and results; it has no account of its own, so it links to them.
+    Results no story shows are written out here, so every result appears somewhere on the page."""
+    stories = [by_id[i] for i in pr.get("associated_experiences") or [] if i in by_id]
+    results = [by_id[i] for i in pr.get("outcomes") or [] if i in by_id]
+    when = dates(pr) if str(pr.get("date") or "") else ""
+    note = " · ".join(x for x in (when, str(pr.get("date_note") or "")) if x)
+    parts = [f'<h4>{e(label(pr))}</h4>']
+    if pr.get("current_account"):
+        parts.append(f'<p>{prose(pr["current_account"], by_id)}</p>')
+    if note:
+        parts.append(f'<p class="muted">{e(note)}</p>')
+    if stories:
+        parts.append('<p class="muted">Stories: ' + " · ".join(link(x) for x in stories) + "</p>")
+    linked = [o for o in results if o["id"] in shown]
+    if linked:
+        parts.append('<p class="muted">Results: ' + " · ".join(link(o) for o in linked) + "</p>")
+    rest = [o for o in results if o["id"] not in shown]
+    shown.update(o["id"] for o in rest)
+    if rest:
+        parts.append('<ul class="out">' + "".join(outcome_html(o, by_id) for o in rest) + "</ul>")
+    return f'<div class="proj" id="{e(anchor(pr))}">' + "".join(parts) + limits(pr, by_id) + idtag(pr) + "</div>"
 
 
 def build(root):
     root = Path(root)
-    recs = load_records(root)
+    recs, names = load_records(root)
     by_id = {r["id"]: r for r in recs}
     kind = lambda *ks: [r for r in recs if r.get("record_type") in ks]
     contact = {}
@@ -220,56 +314,89 @@ def build(root):
         body.append(f'<section class="panel" id="{sid}"><h2>{e(title)}</h2>{inner}</section>')
 
     story = (root / "career/story.md").read_text(encoding="utf-8") if (root / "career/story.md").exists() else ""
-    section("story", "Career story", "" if EMPTY in story else markdown(strip_page(story)),
+    section("story", "Career story", "" if EMPTY in story else markdown(strip_page(story), by_id=by_id),
             'Once your records exist, say <b>write my career story</b>.')
 
-    used = set()
-    groups = {}
+    shown = set()  # every story and result is written out once; later mentions link to it
+    in_file = lambda r, part: f"/{part}/" in "/" + r["_file"]
+    side = lambda r: in_file(r, "education") or in_file(r, "additional")
+
+    def role_html(r, with_org=False):
+        """A role, degree or credential with its stories. A story already shown under an earlier role is
+        listed as a link, so each story appears once."""
+        exps = [by_id[x] for x in r.get("associated_experiences") or []
+                if x in by_id and by_id[x].get("record_type") == "experience"]
+        exps += [x for x in kind("experience") if r["id"] in (x.get("associated_roles") or []) and x not in exps]
+        seen = [x for x in exps if x["id"] in shown]
+        stories = "".join(experience_html(x, by_id, shown) for x in exps if x not in seen)
+        also = ('<p class="muted">Also in this role: ' + " · ".join(link(x) for x in seen) + "</p>") if seen else ""
+        rated = [s for s in kind("skill_report") if r["id"] in (s.get("associated_roles") or [])]
+        sk = ", ".join(f'{e(s["title"])} ({e(str(s.get("rating_label", "")))})' for s in rated)
+        meta = [org_of(r, names)] if with_org else []
+        meta += [dates(r)] if dates(r) else []
+        meta += [", ".join(map(str, r["tools"]))] if r.get("tools") else []
+        account = f'<p>{prose(r["current_account"], by_id)}</p>' if r.get("current_account") else ""
+        return (f'<div class="role" id="{e(anchor(r))}"><h3>{e(str(r.get("title") or ""))}</h3>'
+                + (f'<p class="muted">{e(" · ".join(meta))}</p>' if meta else "")
+                + account + limits(r, by_id) + idtag(r) + stories + also
+                + (f'<p class="muted">Skills you rated for this role: {sk}</p>' if sk else "") + "</div>")
+
+    def recency(rs):
+        """Newest year an employer's roles reach ("Present" counts as now), then the newest start year,
+        so the most recent employer comes first."""
+        spans = [dates(r).lower() for r in rs]
+        end = "9999" if any("present" in t for t in spans) else max(re.findall(r"\d{4}", " ".join(spans)) or ["0000"])
+        start = max((re.findall(r"\d{4}", t) or ["0000"])[0] for t in spans) if spans else "0000"
+        return end, start
+
+    groups, projects, unlinked = {}, {}, {}
     for r in kind("role"):
-        if "education" in r["_file"] or "additional" in r["_file"]:
-            continue
-        groups.setdefault(r.get("organization") or "Other", []).append(r)
+        if not side(r):
+            groups.setdefault(org_of(r, names), []).append(r)
+    for pr in kind("project"):
+        projects.setdefault(org_of(pr, names), []).append(pr)
+    orgs = sorted(groups, key=lambda o: recency(groups[o]), reverse=True)
+    orgs += [o for o in projects if o not in groups]
     work = []
-    for org, roles in groups.items():
-        items = []
-        for r in roles:
-            exps = [by_id[x] for x in r.get("associated_experiences") or [] if x in by_id]
-            exps += [x for x in kind("experience") if r["id"] in (x.get("associated_roles") or []) and x not in exps]
-            used.update(x["id"] for x in exps)
-            skills = [s for s in kind("skill_report") if r["id"] in (s.get("associated_roles") or [])]
-            sk = ", ".join(f'{e(s["title"])} ({e(str(s.get("rating_label", "")))})' for s in skills)
-            items.append(f'<div class="role" id="{e(r["id"].lower())}"><h3>{e(r.get("title", ""))}</h3>'
-                         f'<p class="muted">{e(dates(r))}{" · " + e(", ".join(map(str, r["tools"]))) if r.get("tools") else ""}</p>'
-                         + limits(r) + idtag(r)
-                         + "".join(experience_html(x, by_id) for x in exps)
-                         + (f'<p class="muted">Skills you rated for this role: {sk}</p>' if sk else "")
-                         + "</div>")
+    for org in orgs:
+        items = [role_html(r) for r in groups.get(org, [])]
+        loose = [x for x in kind("experience") if x["id"] not in shown and not side(x)
+                 and (x.get("organization") or x.get("organization_id")) and org_of(x, names) == org]
+        if loose:
+            items.append('<div class="role"><h3>Not linked to a role yet</h3>'
+                         + "".join(experience_html(x, by_id, shown) for x in loose) + "</div>")
+        if projects.get(org):
+            items.append('<div class="projects"><h3>Projects</h3>'
+                         + "".join(project_html(pr, by_id, shown) for pr in projects[org]) + "</div>")
         work.append(f'<details open class="org"><summary>{e(org)}</summary>{"".join(items)}</details>')
-    loose = [x for x in kind("experience") if x["id"] not in used and "additional" not in x["_file"]]
+
+    edu = [r for r in recs if r.get("record_type") in ("education", "credentials")
+           or (r.get("record_type") == "role" and in_file(r, "education"))]
+    edu_html = "".join(role_html(r, with_org=True) for r in edu)
+    add_html = "".join(role_html(r, with_org=True) for r in kind("role") if in_file(r, "additional"))
+
+    loose = [x for x in kind("experience") if x["id"] not in shown and not side(x)]
     if loose:
         work.append('<details open class="org"><summary>Not linked to a role yet</summary>'
-                    + "".join(experience_html(x, by_id) for x in loose) + "</details>")
+                    + "".join(experience_html(x, by_id, shown) for x in loose) + "</details>")
+    add_loose = [x for x in kind("experience") if x["id"] not in shown and side(x)]
+    add_html += "".join(experience_html(x, by_id, shown) for x in add_loose)
+    stray = [o for o in kind("outcome") if o["id"] not in shown]
+    if stray:
+        shown.update(o["id"] for o in stray)
+        work.append('<details open class="org"><summary>Results not linked to a story yet</summary><ul class="out">'
+                    + "".join(outcome_html(o, by_id) for o in stray) + "</ul></details>")
+
     section("work", "Work experience", "".join(work),
             "Say <b>help me fill my career record</b> and attach your résumé or CV.")
-
-    edu = kind("education", "credentials") + [r for r in kind("role") if "education" in r["_file"]]
-    section("education", "Education and credentials",
-            "".join(f'<div class="role" id="{e(r["id"].lower())}"><h3>{e(r.get("title", ""))}</h3>'
-                    f'<p class="muted">{e(str(r.get("organization") or ""))}{" · " + e(dates(r)) if dates(r) else ""}</p>'
-                    f'{"<p>" + e(str(r["current_account"])) + "</p>" if r.get("current_account") else ""}'
-                    f'{limits(r)}{idtag(r)}</div>' for r in edu),
+    section("education", "Education and credentials", edu_html,
             "Your degrees and certificates are added when your CV is imported.")
-
-    add = [r for r in recs if "additional" in r["_file"] and r.get("record_type") in ("role", "experience")]
-    section("additional", "Additional experience",
-            "".join(experience_html(r, by_id) if r.get("record_type") == "experience" else
-                    f'<div class="role"><h3>{e(r.get("title", ""))}</h3><p class="muted">'
-                    f'{e(str(r.get("organization") or ""))} · {e(dates(r))}</p>{idtag(r)}</div>' for r in add),
+    section("additional", "Additional experience", add_html,
             "Volunteering, side projects and anything else that shows what you can do.")
 
     skills = kind("skill_report")
     rows = "".join(f'<tr><td>{e(s["title"])}</td><td>{e(str(s.get("rating")))} · {e(str(s.get("rating_label", "")))}</td>'
-                   f'<td>{e(", ".join(by_id[x].get("title", x) + " at " + str(by_id[x].get("organization", ""))  if x in by_id else x for x in s.get("associated_roles") or [])) or "Any role"}</td>'
+                   f'<td>{e(", ".join(by_id[x].get("title", x) + " at " + org_of(by_id[x], names)  if x in by_id else x for x in s.get("associated_roles") or [])) or "Any role"}</td>'
                    f'<td>{e(str(s.get("recorded_on") or ""))}</td></tr>'
                    for s in sorted(skills, key=lambda s: (-int(s.get("rating") or 0), s["title"].lower())))
     section("skills", "Skills and tools you rated",
@@ -284,7 +411,7 @@ def build(root):
     for head, text in sections(prefs):
         content = strip_page(text)
         if user_content(content):
-            pref_html.append(f"<h3>{e(head)}</h3>" + markdown(user_content(content), shift=3))
+            pref_html.append(f"<h3>{e(head)}</h3>" + markdown(user_content(content), shift=3, by_id=by_id))
     section("preferences", "Goals and preferences", "".join(pref_html),
             "Say <b>help me record my preferences</b>, or set up a search.")
 

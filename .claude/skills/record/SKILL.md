@@ -1,6 +1,6 @@
 ---
 name: record
-description: Show the user's whole career record as one page (story, roles and their stories, education, rated skills, preferences, search setup). Use when they say "show my record", "what have we recorded" or run the record shortcut.
+description: Show the user's whole career record as one page (story, roles and their stories, projects, education, rated skills, preferences, search setup). Use when they say "show my record", "what have we recorded" or run the record shortcut.
 ---
 
 # Show my record
