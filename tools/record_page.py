@@ -5,7 +5,7 @@ without a Markdown app. Read-only.
 The page shows the user's content: career story, roles with their experiences and outcomes, projects, education,
 additional experience, skills (the user's ratings beside the stories and roles that show each skill), preferences
 and the search setup. IDs and record machinery stay
-hidden behind a "Show record details" switch. Empty parts say how to fill them.
+hidden behind a "Show record IDs" switch. Empty parts say how to fill them.
 
   python3 tools/record_page.py [-o output/record/index.html]
 
@@ -502,7 +502,8 @@ def build(root):
             "Volunteering, side projects and anything else that shows what you can do.")
 
     skills = kind("skill_report")
-    section("skills", "Skills and tools", skills_html(skill_evidence(recs, vocabulary_labels(root)), by_id, names),
+    skill_rows = skill_evidence(recs, vocabulary_labels(root))
+    section("skills", "Skills and tools", skills_html(skill_rows, by_id, names),
             "The skills review in your first run fills this, and the skills your stories show appear here.")
 
     prefs = (root / "career/preferences.md").read_text(encoding="utf-8") if (root / "career/preferences.md").exists() else ""
@@ -529,8 +530,8 @@ def build(root):
             "Say <b>set up my search</b>.")
 
     counts = {"roles": len([r for r in kind("role") if "education" not in r["_file"]]),
-              "stories": len(kind("experience")), "results": len(kind("outcome")), "skills rated": len(skills)}
-    summary = " · ".join(f"{v} {k}" for k, v in counts.items())
+              "stories": len(kind("experience")), "results": len(kind("outcome")), "skills and tools": len(skill_rows)}
+    summary = " · ".join(f"{v} {k}" for k, v in counts.items()) + f" ({len(skills)} rated by you)"
     page = (HERE / "pages/record.html").read_text(encoding="utf-8")
     return (page.replace("/*CSS*/", (HERE / "pages/base.css").read_text(encoding="utf-8"))
             .replace("{{NAME}}", e(name)).replace("{{SUMMARY}}", e(summary))
