@@ -18,6 +18,11 @@ nav.toc a { color: var(--accent); text-decoration: none; }
 .proj h4 { margin: 0; font-size: 0.95rem; }
 .proj p { margin: 0; }
 a.xref { color: var(--accent); }
+details.more { display: inline; }
+details.more > summary { display: inline; font-weight: 400; color: var(--accent); font-size: 0.85rem; }
+details.more > summary::before { content: "+ "; }
+details.more[open] > summary { display: none; }
+details.skills > summary { font-weight: 600; }
 ul.out { margin: 0; padding-left: 18px; font-size: 0.9rem; }
 .rid { display: none; font: 0.72rem ui-monospace, monospace; color: var(--muted); }
 body.details .rid { display: inline; }

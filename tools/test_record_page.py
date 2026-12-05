@@ -62,6 +62,8 @@ record_type: "experience"
 organization_id: "ACM"
 title: "Pricing model"
 current_account: "Built the pricing model the sales team used."
+capabilities: ["CAP-pricing"]
+tools: ["Excel"]
 outcomes: ["ACM-OUT-001"]
 ```
 
@@ -79,6 +81,7 @@ record_type: "experience"
 organization_id: "ACM"
 title: "Vendor onboarding"
 current_account: "Onboarded twelve vendors."
+capabilities: ["CAP-pricing"]
 ```
 
 ```yaml
@@ -162,6 +165,31 @@ title: "Thesis"
 current_account: "Wrote a thesis on retail logistics."
 ```
 """
+SKILLS = """\
+# Skills review
+
+```yaml
+id: "SKILL-excel"
+record_type: "skill_report"
+title: "excel"
+rating: 3
+rating_label: "Advanced"
+associated_roles: []
+```
+
+```yaml
+id: "SKILL-python"
+record_type: "skill_report"
+title: "Python"
+rating: 1
+rating_label: "With guidance"
+```
+"""
+VOCABULARY = """\
+# Vocabulary
+
+- **CAP-pricing** — Pricing Analysis
+"""
 PREFERENCES = """\
 # Preferences
 
@@ -182,7 +210,8 @@ class MadeUpRecord(unittest.TestCase):
         cls.root = Path(tempfile.mkdtemp())
         files = {"career/acme/roles.md": ROLES, "career/acme/experiences.md": EXPERIENCES,
                  "career/acme/projects.md": PROJECTS, "career/experience/records.md": OTHER,
-                 "career/education/records.md": EDUCATION, "career/preferences.md": PREFERENCES}
+                 "career/education/records.md": EDUCATION, "career/preferences.md": PREFERENCES,
+                 "career/skills/records.md": SKILLS, "career/vocabulary.md": VOCABULARY}
         for rel, text in files.items():
             (cls.root / rel).parent.mkdir(parents=True, exist_ok=True)
             (cls.root / rel).write_text(textwrap.dedent(text), encoding="utf-8")
@@ -236,6 +265,32 @@ class MadeUpRecord(unittest.TestCase):
     def test_education_shows_its_stories(self):
         edu = self.page[self.page.index('id="education"'):]
         self.assertIn("Wrote a thesis on retail logistics.", edu)
+
+
+    def skill_row(self, name):
+        rows = re.findall(r"<tr><td>([^<]*)</td>(.*?)</tr>", self.page[self.page.index('id="skills"'):], re.S)
+        return {n: rest for n, rest in rows}.get(name)
+
+    def test_skills_merge_rating_tags_and_tools(self):
+        evidence = {s["name"]: s for s in record_page.skill_evidence(*self.loaded())}
+        pricing = evidence["Pricing Analysis"]  # the tag shows by its vocabulary name
+        self.assertEqual(pricing["stories"], ["ACM-EXP-001", "ACM-EXP-003"])
+        self.assertEqual(pricing["roles"], ["ACM-ROLE-001", "ACM-ROLE-002"])
+        excel = evidence["excel"]  # the rating and the story's tool are one skill, whatever the case
+        self.assertEqual([r["id"] for r in excel["ratings"]], ["SKILL-excel"])
+        self.assertEqual(excel["stories"], ["ACM-EXP-001"])
+        self.assertNotIn("Excel", evidence)
+
+    def test_skills_table_keeps_rating_apart_from_evidence(self):
+        self.assertIn("3 · Advanced", self.skill_row("excel"))
+        self.assertIn('href="#acm-exp-001">Pricing model</a>', self.skill_row("excel"))
+        self.assertIn("No story yet", self.skill_row("Python"))
+        self.assertIn("Not rated", self.skill_row("Pricing Analysis"))
+        self.assertIn("3 skills and tools · 2 shown by stories · 2 rated by you · 1 rated with no story yet", self.page)
+
+    def loaded(self):
+        recs, _ = record_page.load_records(self.root)
+        return recs, record_page.vocabulary_labels(self.root)
 
 
 class SamplePerson(unittest.TestCase):

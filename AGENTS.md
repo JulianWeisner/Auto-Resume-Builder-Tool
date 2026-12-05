@@ -49,7 +49,7 @@ Users may not have an app that displays Markdown, and should not need one. When 
 - Show the user's own content as it reads in the record, with headings, lists and tables. Leave out machinery the user did not ask about: IDs, backlinks, legacy fields and source paths. Show limitations, open questions and clarifications when they explain a record.
 - Showing is reading. It works in any session and changes nothing.
 - Offer one next step that fits, for example "open another role", "correct something" (which starts an information update session) or "show my preferences".
-- For the whole record ("show my record", `/record`), run `python3 tools/record_page.py` and show the page it writes the way [cards are shown](agents/job-search.md#showing-the-cards). It lays out the story, roles with their stories, projects, education, rated skills, preferences and search setup, and shows what is still empty. Each story appears once, and references between records are links named after them, not IDs.
+- For the whole record ("show my record", `/record`), run `python3 tools/record_page.py` and show the page it writes the way [cards are shown](agents/job-search.md#showing-the-cards). It lays out the story, roles with their stories, projects, education, skills (your ratings beside the stories that show each one), preferences and search setup, and shows what is still empty. Each story appears once, and references between records are links named after them, not IDs.
 
 ## Authority and evidence
 

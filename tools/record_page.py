@@ -3,7 +3,8 @@
 without a Markdown app. Read-only.
 
 The page shows the user's content: career story, roles with their experiences and outcomes, projects, education,
-additional experience, rated skills, preferences and the search setup. IDs and record machinery stay
+additional experience, skills (the user's ratings beside the stories and roles that show each skill), preferences
+and the search setup. IDs and record machinery stay
 hidden behind a "Show record details" switch. Empty parts say how to fill them.
 
   python3 tools/record_page.py [-o output/record/index.html]
@@ -297,6 +298,112 @@ def project_html(pr, by_id, shown):
     return f'<div class="proj" id="{e(anchor(pr))}">' + "".join(parts) + limits(pr, by_id) + idtag(pr) + "</div>"
 
 
+RATING = "0 never used · 1 with guidance · 2 independently · 3 advanced"
+
+
+def vocabulary_labels(root):
+    """Display names for capability and function tags: '- **CAP-sql-reporting** — SQL Reporting'."""
+    path = root / "career/vocabulary.md"
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    return {m.group(1): m.group(2).strip() for m in re.finditer(r"\*\*([A-Z]+-[\w-]+)\*\*\s*[—-]\s*(.+)", text)}
+
+
+def skill_key(name):
+    return re.sub(r"[^a-z0-9+#]+", " ", name.lower()).strip()
+
+
+def skill_evidence(recs, labels):
+    """The whole skills picture: every skill the user rated, every capability tagged on a story and every tool
+    named on a story or role, matched by name. Each entry keeps the user's rating (if any) apart from the
+    stories and roles that show the skill: a rating is the user's statement, a story is evidence."""
+    by_id = {r["id"]: r for r in recs}
+    roles_of = {}
+    for r in recs:
+        if r.get("record_type") in ("role", "education", "credentials"):
+            for x in r.get("associated_experiences") or []:
+                roles_of.setdefault(x, []).append(r["id"])
+    for r in recs:
+        if r.get("record_type") == "experience":
+            for rid in r.get("associated_roles") or []:
+                if rid in by_id and rid not in roles_of.setdefault(r["id"], []):
+                    roles_of[r["id"]].append(rid)
+    skills = {}
+
+    def entry(name):
+        name = labels.get(str(name), str(name)).strip()
+        k = skill_key(name)
+        return skills.setdefault(k, {"name": name, "ratings": [], "stories": [], "roles": []}) if k else None
+
+    def add(lst, rid):
+        if rid in by_id and rid not in lst:
+            lst.append(rid)
+
+    for r in recs:
+        kind = r.get("record_type")
+        if kind == "skill_report":
+            s = entry(r.get("title") or "")
+            if s:
+                s["name"] = str(r["title"]).strip()  # the user's own name for a skill they rated wins
+                s["ratings"].append(r)
+                for rid in r.get("associated_roles") or []:
+                    add(s["roles"], rid)
+        elif kind == "experience":
+            for name in list(r.get("capabilities") or []) + list(r.get("tools") or []):
+                s = entry(name)
+                if s:
+                    add(s["stories"], r["id"])
+                    for rid in roles_of.get(r["id"], []):
+                        add(s["roles"], rid)
+        elif kind in ("role", "education", "credentials"):
+            for name in r.get("tools") or []:
+                s = entry(name)
+                if s:
+                    add(s["roles"], r["id"])
+    return sorted(skills.values(), key=lambda s: (-len(s["stories"]), -max([int(x.get("rating") or 0) for x in s["ratings"]] or [-1]),
+                                                   s["name"].lower()))
+
+
+def skills_html(entries, by_id, names):
+    if not entries:
+        return ""
+
+    def links(ids, keep=2):
+        shown = " · ".join(link(by_id[i]) for i in ids[:keep])
+        more = ids[keep:]
+        if more:
+            shown += (f' <details class="more"><summary>{len(more)} more</summary>'
+                      + " · ".join(link(by_id[i]) for i in more) + "</details>")
+        return shown
+
+    def role_name(i):
+        r = by_id[i]
+        return (f'<a class="xref" href="#{e(anchor(r))}">{e(label(r))}</a>'
+                f'<span class="muted"> · {e(org_of(r, names))}</span><span class="rid"> {e(str(r["id"]))}</span>')
+
+    rows = []
+    for s in entries:
+        rating = "; ".join(f'{e(str(x.get("rating")))} · {e(str(x.get("rating_label") or ""))}' for x in s["ratings"])
+        stories = links(s["stories"]) if s["stories"] else ('<span class="muted">No story yet</span>' if s["ratings"] else "")
+        roles = " · ".join(role_name(i) for i in s["roles"][:2])
+        if len(s["roles"]) > 2:
+            roles += (f' <details class="more"><summary>{len(s["roles"]) - 2} more</summary>'
+                      + " · ".join(role_name(i) for i in s["roles"][2:]) + "</details>")
+        rows.append(f'<tr><td>{e(s["name"])}</td><td>{rating or '<span class="muted">Not rated</span>'}</td>'
+                    f'<td>{stories}</td><td>{roles}</td></tr>')
+    backed = sum(1 for s in entries if s["stories"])
+    rated = sum(1 for s in entries if s["ratings"])
+    unbacked = sum(1 for s in entries if s["ratings"] and not s["stories"])
+    summary = f"{len(entries)} skills and tools · {backed} shown by stories · {rated} rated by you"
+    if unbacked:
+        summary += f" · {unbacked} rated with no story yet"
+    return (f'<p class="muted">Your rating is your own statement ({RATING}). A story is the evidence: '
+            f'a rated skill with no story can back a plain tool-use ask, and a story with a result is what '
+            f'supports a stronger claim. Skills with the most stories come first.</p>'
+            f'<details class="skills"><summary>{e(summary)}</summary>'
+            f'<table class="t"><thead><tr><th>Skill or tool</th><th>Your rating</th><th>Stories that show it</th>'
+            f'<th>Where you used it</th></tr></thead><tbody>{"".join(rows)}</tbody></table></details>')
+
+
 def build(root):
     root = Path(root)
     recs, names = load_records(root)
@@ -395,16 +502,8 @@ def build(root):
             "Volunteering, side projects and anything else that shows what you can do.")
 
     skills = kind("skill_report")
-    rows = "".join(f'<tr><td>{e(s["title"])}</td><td>{e(str(s.get("rating")))} · {e(str(s.get("rating_label", "")))}</td>'
-                   f'<td>{e(", ".join(by_id[x].get("title", x) + " at " + org_of(by_id[x], names)  if x in by_id else x for x in s.get("associated_roles") or [])) or "Any role"}</td>'
-                   f'<td>{e(str(s.get("recorded_on") or ""))}</td></tr>'
-                   for s in sorted(skills, key=lambda s: (-int(s.get("rating") or 0), s["title"].lower())))
-    section("skills", "Skills and tools you rated",
-            (f'<p class="muted">Your own ratings: 0 never used · 1 with guidance · 2 independently · 3 advanced. '
-             f'They back plain tool-use asks; bigger claims need a story.</p>'
-             f'<table class="t"><thead><tr><th>Skill or tool</th><th>Rating</th><th>Where</th><th>Rated</th></tr></thead>'
-             f'<tbody>{rows}</tbody></table>') if skills else "",
-            "The skills review in your first run fills this.")
+    section("skills", "Skills and tools", skills_html(skill_evidence(recs, vocabulary_labels(root)), by_id, names),
+            "The skills review in your first run fills this, and the skills your stories show appear here.")
 
     prefs = (root / "career/preferences.md").read_text(encoding="utf-8") if (root / "career/preferences.md").exists() else ""
     pref_html = []
