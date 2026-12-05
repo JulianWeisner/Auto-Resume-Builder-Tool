@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype A · Timeline</title>
+<style>/*CSS*/
+.tl { display: grid; gap: 4px; }
+.tl-axis, .tl-row { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 10px; align-items: center; }
+.tl-axis .ticks { position: relative; height: 18px; font-size: 0.72rem; color: var(--muted); }
+.tl-axis .ticks span { position: absolute; transform: translateX(-50%); }
+.tl-row .name { font-size: 0.85rem; text-align: right; color: var(--fg); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-row .track { position: relative; height: 22px; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), var(--line) calc(10% - 1px) 10%); border-radius: 4px; }
+.tl-row .bar { position: absolute; top: 3px; bottom: 3px; background: var(--accent); border-radius: 4px; min-width: 6px; }
+.tl-row.side .bar { background: var(--muted); opacity: 0.6; }
+.tl-row:hover .bar { filter: brightness(1.2); }
+.tl-row a.name:hover { color: var(--accent); }
+.tl-group { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 10px 0 2px; }
+.more { display: flex; flex-wrap: wrap; gap: 8px; }
+.more a { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; text-decoration: none; background: var(--surface); }
+</style>
+<div class="wrap">
+  <header class="panel">
+    <h1 id="who"></h1>
+    <p class="lede" id="counts"></p>
+    <p class="proto">Prototype A · Timeline: start from when things happened, then zoom in. Browser Back steps out.</p>
+  </header>
+  <main class="panel screen" id="main"></main>
+</div>
+<script>
+/*ANSWERS_JS*/
+/*CORE_JS*/
+$("#who").textContent = D.name;
+$("#counts").textContent = `${plural(COUNTS.employers, "employer")} · ${plural(COUNTS.stories, "story")} · ${plural(COUNTS.results, "result")}`;
+
+// A timeline of rows: [{label, href, start, end, side}] between lo and hi years.
+function timeline(rows, lo, hi) {
+  const pct = y => ((y - lo) / Math.max(1, hi - lo + 1)) * 100;
+  const step = hi - lo > 12 ? (innerWidth < 600 ? 5 : 2) : (innerWidth < 600 && hi - lo > 6 ? 2 : 1), ticks = [];
+  for (let y = lo; y <= hi; y += step) ticks.push(`<span style="left:${pct(y)}%">${y}</span>`);
+  return `<div class="tl"><div class="tl-axis"><span></span><div class="ticks">${ticks.join("")}</div></div>
+    ${rows.map(r => r.group ? `<div class="tl-group">${esc(r.group)}</div>` : `<div class="tl-row${r.side ? " side" : ""}">
+      <a class="name" href="${r.href}" title="${esc(r.label)}">${esc(r.label)}</a>
+      <a class="track" href="${r.href}" title="${esc(r.label)} · ${esc(r.when || "")}">${(r.spans || (r.start ? [[r.start, r.end]] : []))
+        .map(([a, z]) => `<span class="bar" style="left:${pct(a)}%;width:${pct(z + 1) - pct(a)}%"></span>`).join("")}</a></div>`).join("")}</div>`;
+}
+function roleRows(ids) {
+  return ids.map(id => ({label: D.roles[id].title, href: `#/role/${id}`, start: D.roles[id].start, end: D.roles[id].end ?? D.roles[id].start,
+                         when: D.roles[id].dates, side: D.roles[id].group !== "work"}));
+}
+function home() {
+  const all = [...D.work.map(w => [w.start, w.end]), ...[...D.education, ...D.other].map(r => [D.roles[r].start, D.roles[r].end])].flat().filter(Boolean);
+  const lo = Math.min(...all), hi = D.year;
+  const rows = [{group: "Work"}, ...D.work.map(w => ({label: w.name, href: `#/emp/${w.id}`, spans: stretches(w), when: stretches(w).map(([a, z]) => span(a, z)).join(", ")})),
+    {group: "Education"}, ...roleRows(D.education), {group: "Other experience"}, ...roleRows(D.other)];
+  return {title: "Your career", crumbs: "", html: `<p class="muted">Each bar is an employer, a degree or other experience. Select one to zoom in.</p>
+    ${timeline(rows, lo, hi)}
+    <h3>Also in your record</h3><div class="more"><a href="#/story">Career story</a><a href="#/skills">Skills (${COUNTS.skills})</a>
+    <a href="#/goals">Goals and motivation</a></div>`};
+}
+// Zooming into an employer shows its roles on the same kind of timeline before the list.
+function zoomEmployer(id, s) {
+  const w = empById[id];
+  if (!w || !w.start) return s;
+  return {...s, html: timeline(roleRows(w.roles), w.start, Math.max(w.end ?? w.start, w.start + 1)) + s.html};
+}
+function render() {
+  const {kind, id} = parse();
+  let s = kind ? screen(kind, id) : home();
+  if (kind === "emp" && s) s = zoomEmployer(id, s);
+  s ??= home();
+  $("#main").innerHTML = `${s.crumbs || ""}<h2>${esc(s.title)}</h2>${s.html}`;
+  window.scrollTo(0, 0);
+}
+addEventListener("hashchange", render);
+render();
+</script>
+</html>

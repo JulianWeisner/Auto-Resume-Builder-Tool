@@ -1,0 +1,37 @@
+
+/* Prototype screens: one level at a time */
+.crumbs { font-size: 0.85rem; color: var(--muted); }
+.crumbs a { color: var(--accent); text-decoration: none; }
+.screen h2 { font-size: 1.3rem; margin: 2px 0 6px; }
+.screen h3 { margin: 18px 0 6px; font-size: 0.95rem; }
+.screen p { margin: 0 0 10px; }
+.list { display: grid; gap: 6px; }
+.item { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+       color: var(--fg); text-decoration: none; }
+a.item:hover { border-color: var(--accent); }
+.item .muted { font-size: 0.85rem; }
+.item.static { cursor: default; }
+.pill { justify-self: start; font-size: 0.75rem; color: var(--muted); background: var(--chip); border-radius: 999px; padding: 1px 8px; }
+.prose h3, .prose h4, .prose h5 { margin: 14px 0 4px; }
+.prose p { margin: 0 0 10px; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.prose td, .prose th { text-align: left; border-bottom: 1px solid var(--line); padding: 5px; vertical-align: top; }
+details.limits { font-size: 0.85rem; color: var(--muted); margin: 0 0 10px; }
+details.limits summary { font-weight: 400; color: var(--muted); }
+.settings-note { margin-top: 14px; font-size: 0.8rem; }
+a { color: var(--accent); }
+input[type=search] { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%;
+                     margin-bottom: 8px; background: var(--surface); color: var(--fg); }
+button.fix { font: 0.75rem var(--f-body); color: var(--accent); background: none; border: 1px solid var(--line);
+             border-radius: 999px; padding: 2px 9px; cursor: pointer; justify-self: start; width: max-content; margin: 4px 0; display: inline-block; }
+button.fix.added { color: var(--ok); border-color: var(--ok); }
+.fixform { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); margin: 6px 0; }
+.fixform textarea { min-height: 70px; }
+.tray { position: fixed; left: 50%; transform: translateX(-50%); bottom: 10px; width: min(760px, calc(100% - 20px)); display: grid; gap: 8px;
+        background: var(--surface); border: 2px solid var(--accent); border-radius: 10px; padding: 10px 14px;
+        box-shadow: 0 4px 18px rgba(0,0,0,0.15); z-index: 10; }
+.tray .handbar { border: none; padding: 0; }
+.tray ol { margin: 6px 0 0; padding-left: 20px; font-size: 0.85rem; }
+.tray li button { font-size: 0.75rem; background: none; border: none; color: var(--accent); cursor: pointer; }
+.proto { font-size: 0.75rem; color: var(--muted); }
+.rid { display: none; }
