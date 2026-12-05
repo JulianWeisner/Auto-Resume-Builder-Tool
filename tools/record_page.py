@@ -4,8 +4,9 @@ without a Markdown app. Read-only.
 
 The page shows the user's content: career story, roles with their experiences and outcomes, projects, education,
 additional experience, skills (the user's ratings beside the stories and roles that show each skill), preferences
-and the search setup. IDs and record machinery stay
-hidden behind a "Show record IDs" switch. Empty parts say how to fill them.
+and the search setup. IDs and record machinery stay hidden behind a "Show record IDs" switch. Empty parts say how
+to fill them. "Correct this" beside each item collects the user's corrections and hands them to the agent as one
+message (agents/information-update.md, Corrections from the record page).
 
   python3 tools/record_page.py [-o output/record/index.html]
 
@@ -248,6 +249,18 @@ def idtag(r):
     return f'<span class="rid">{e(str(r["id"]))} · {e(r["_file"])}</span>'
 
 
+KIND = {"role": "Role", "experience": "Story", "outcome": "Result", "project": "Project",
+        "education": "Education", "credentials": "Credential"}
+
+
+def fix(r=None, what=None):
+    """A "Correct this" button. It names the item for the agent in words, with its ID and file so the agent
+    finds the exact record; the page script collects the user's corrections and hands them over."""
+    if r is not None:
+        what = f'{KIND.get(r.get("record_type"), "Item")} "{label(r)}" [{r["id"]} · {r["_file"]}]'
+    return f'<button class="fix" type="button" data-fix="{e(what)}">Correct this</button>'
+
+
 def limits(r, by_id=None):
     items = [str(x) for k in ("limitations", "scope_and_status") for x in (r.get(k) or [])]
     return f'<div class="lim"><b>Limits:</b> {"; ".join(prose(x, by_id) for x in items)}</div>' if items else ""
@@ -264,14 +277,14 @@ def experience_html(x, by_id, shown):
     return (f'<div class="exp" id="{e(anchor(x))}">{head}'
             f'<p>{prose(x.get("current_account"), by_id)}</p>'
             + (f'<p class="muted">Tools: {e(tools)}</p>' if tools else "")
-            + (f'<ul class="out">{outcome}</ul>' if outcome else "") + limits(x, by_id) + idtag(x) + "</div>")
+            + (f'<ul class="out">{outcome}</ul>' if outcome else "") + limits(x, by_id) + idtag(x) + fix(x) + "</div>")
 
 
 def outcome_html(o, by_id):
     title = f'<b>{e(str(o["title"]))}:</b> ' if o.get("title") else ""
     period = f' ({e(str(o["measurement_period"]))})' if o.get("measurement_period") else ""
     return (f'<li id="{e(anchor(o))}">{title}{prose(o.get("current_interpretation"), by_id)}{period}'
-            f' {idtag(o)}</li>')
+            f' {idtag(o)} {fix(o)}</li>')
 
 
 def project_html(pr, by_id, shown):
@@ -295,7 +308,8 @@ def project_html(pr, by_id, shown):
     shown.update(o["id"] for o in rest)
     if rest:
         parts.append('<ul class="out">' + "".join(outcome_html(o, by_id) for o in rest) + "</ul>")
-    return f'<div class="proj" id="{e(anchor(pr))}">' + "".join(parts) + limits(pr, by_id) + idtag(pr) + "</div>"
+    return (f'<div class="proj" id="{e(anchor(pr))}">' + "".join(parts) + limits(pr, by_id) + idtag(pr) + fix(pr)
+            + "</div>")
 
 
 RATING = "0 never used · 1 with guidance · 2 independently · 3 advanced"
@@ -388,7 +402,7 @@ def skills_html(entries, by_id, names):
         if len(s["roles"]) > 2:
             roles += (f' <details class="more"><summary>{len(s["roles"]) - 2} more</summary>'
                       + " · ".join(role_name(i) for i in s["roles"][2:]) + "</details>")
-        rows.append(f'<tr><td>{e(s["name"])}</td><td>{rating or '<span class="muted">Not rated</span>'}</td>'
+        rows.append(f'<tr><td>{e(s["name"])} {fix(what="Skill or tool " + chr(34) + s["name"] + chr(34))}</td><td>{rating or '<span class="muted">Not rated</span>'}</td>'
                     f'<td>{stories}</td><td>{roles}</td></tr>')
     backed = sum(1 for s in entries if s["stories"])
     rated = sum(1 for s in entries if s["ratings"])
@@ -418,7 +432,8 @@ def build(root):
     def section(sid, title, content, empty_hint):
         nav.append(f'<a href="#{sid}">{e(title)}</a>')
         inner = content or f'<p class="empty">Nothing here yet. {empty_hint}</p>'
-        body.append(f'<section class="panel" id="{sid}"><h2>{e(title)}</h2>{inner}</section>')
+        add = fix(what=f'The "{title}" section: something to correct or add').replace(">Correct this<", ">Correct or add something here<")
+        body.append(f'<section class="panel" id="{sid}"><div class="sechead"><h2>{e(title)}</h2>{add}</div>{inner}</section>')
 
     story = (root / "career/story.md").read_text(encoding="utf-8") if (root / "career/story.md").exists() else ""
     section("story", "Career story", "" if EMPTY in story else markdown(strip_page(story), by_id=by_id),
@@ -445,7 +460,7 @@ def build(root):
         account = f'<p>{prose(r["current_account"], by_id)}</p>' if r.get("current_account") else ""
         return (f'<div class="role" id="{e(anchor(r))}"><h3>{e(str(r.get("title") or ""))}</h3>'
                 + (f'<p class="muted">{e(" · ".join(meta))}</p>' if meta else "")
-                + account + limits(r, by_id) + idtag(r) + stories + also
+                + account + limits(r, by_id) + idtag(r) + fix(r) + stories + also
                 + (f'<p class="muted">Skills you rated for this role: {sk}</p>' if sk else "") + "</div>")
 
     def recency(rs):
@@ -534,6 +549,7 @@ def build(root):
     summary = " · ".join(f"{v} {k}" for k, v in counts.items()) + f" ({len(skills)} rated by you)"
     page = (HERE / "pages/record.html").read_text(encoding="utf-8")
     return (page.replace("/*CSS*/", (HERE / "pages/base.css").read_text(encoding="utf-8"))
+            .replace("/*ANSWERS_JS*/", (HERE / "pages/answers.js").read_text(encoding="utf-8"))
             .replace("{{NAME}}", e(name)).replace("{{SUMMARY}}", e(summary))
             .replace("{{DATE}}", datetime.date.today().isoformat())
             .replace("{{NAV}}", "".join(nav)).replace("{{BODY}}", "\n".join(body)))

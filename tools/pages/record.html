@@ -34,17 +34,88 @@ dd { margin: 0; }
 .empty { color: var(--muted); font-style: italic; margin: 0; }
 blockquote { margin: 0; padding-left: 10px; border-left: 3px solid var(--line); color: var(--muted); }
 section.panel { scroll-margin-top: 12px; }
+.sechead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+button.fix { font: 0.75rem var(--f-body); color: var(--accent); background: none; border: 1px solid var(--line);
+             border-radius: 999px; padding: 2px 9px; cursor: pointer; justify-self: start; width: max-content; }
+button.fix:hover { border-color: var(--accent); }
+button.fix.added { color: var(--ok); border-color: var(--ok); }
+td button.fix { margin-top: 4px; }
+.fixform { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); }
+.fixform textarea { min-height: 70px; }
+.fixform .btns button { padding: 6px 12px; font-size: 0.85rem; }
+.tray { position: sticky; bottom: 10px; display: grid; gap: 8px; background: var(--surface); border: 2px solid var(--accent);
+        border-radius: 10px; padding: 10px 14px; box-shadow: 0 4px 18px rgba(0,0,0,0.15); }
+.tray .handbar { border: none; padding: 0; }
+.tray ol { margin: 6px 0 0; padding-left: 20px; font-size: 0.85rem; }
+.tray li { margin-bottom: 6px; }
+.tray li button { font-size: 0.75rem; background: none; border: none; color: var(--accent); cursor: pointer; padding: 0 4px; }
 </style>
 <div class="wrap">
   <header class="panel">
     <h1>{{NAME}}</h1>
     <p class="lede">{{SUMMARY}} · built {{DATE}}. This page shows your record; it changes nothing. To correct something, tell your agent.</p>
     <nav class="toc">{{NAV}}</nav>
+    <p class="muted">See something wrong or missing? Press <b>Correct this</b> beside it, say what should change, and
+      hand your corrections to your agent from the bar that appears at the bottom.</p>
     <label class="opt"><input type="checkbox" id="det"><span>Show record IDs</span><small>Adds each item's ID and file, so you can point your agent at exactly that item. Nothing else changes.</small></label>
   </header>
   {{BODY}}
+  <div class="tray" id="tray" hidden>
+    <details id="tray-list"><summary id="tray-sum"></summary><ol id="tray-items"></ol></details>
+    <div class="handbar" id="hb"></div>
+  </div>
 </div>
 <script>
+/*ANSWERS_JS*/
+// "Correct this": collect the user's corrections, then hand them to the agent as one plain-language request.
+const $ = s => document.querySelector(s);
+const FIXES = [];
+function drawTray() {
+  const n = FIXES.length;
+  $("#tray").hidden = !n;
+  $("#tray-sum").textContent = `${n} correction${n === 1 ? "" : "s"} ready for your agent`;
+  $("#tray-items").innerHTML = FIXES.map((f, i) =>
+    `<li><b>${esc(f.item.replace(/ \[[^\]]*\]$/, ""))}</b>: ${esc(f.change)} <button type="button" data-rm="${i}">Remove</button></li>`).join("");
+  refreshBars();
+}
+document.addEventListener("click", ev => {
+  const rm = ev.target.closest("[data-rm]");
+  if (rm) { FIXES.splice(Number(rm.dataset.rm), 1); drawTray(); return; }
+  const b = ev.target.closest("button.fix");
+  if (!b) return;
+  const open = b.nextElementSibling;
+  if (open && open.classList.contains("fixform")) { open.remove(); return; }
+  const f = document.createElement("div");
+  f.className = "fixform";
+  f.innerHTML = `<label class="field">What should change?
+      <textarea placeholder="For example: the dates are wrong, it ran from 2019 to 2021. Or: add the vendor audit I led."></textarea></label>
+    <div class="btns"><button class="main" type="button" data-a="add">Add to my corrections</button>
+    <button class="alt" type="button" data-a="cancel">Cancel</button></div>`;
+  b.after(f);
+  f.querySelector("textarea").focus();
+  f.addEventListener("click", e2 => {
+    const a = e2.target.dataset && e2.target.dataset.a;
+    if (!a) return;
+    if (a === "add") {
+      const change = f.querySelector("textarea").value.trim();
+      if (!change) { f.querySelector("textarea").focus(); return; }
+      FIXES.push({item: b.dataset.fix, change});
+      b.textContent = "Correction added · add another";
+      b.classList.add("added");
+      drawTray();
+    }
+    f.remove();
+  });
+});
+handBar($("#hb"), {
+  collect: () => FIXES, filename: "record-corrections.txt", label: "Copy for my agent",
+  problem: a => a.length ? "" : "Add a correction first.",
+  status: a => "",
+  format: a => "Please update my career record with these corrections. I made them on my record page; they are " +
+    "my own words. Each item names the record's ID and file in brackets.\n\n" +
+    a.map((c, i) => `${i + 1}. ${c.item}\n   ${c.change.replace(/\n/g, "\n   ")}`).join("\n\n"),
+});
+drawTray();
 document.getElementById("det").addEventListener("change", e => document.body.classList.toggle("details", e.target.checked));
 </script>
 </html>

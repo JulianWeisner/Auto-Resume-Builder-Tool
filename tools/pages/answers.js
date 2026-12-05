@@ -5,7 +5,8 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&
 const HAND_BARS = [];
 
 // opts: collect() -> answers; filename; intro(answers) -> first line; problem(answers) -> "" or why not yet;
-// status(answers) -> short progress text shown in every bar.
+// status(answers) -> short progress text shown in every bar; label: the copy button's text (default
+// "Copy my answers"); format(answers) -> the whole text to hand over, instead of intro plus JSON.
 // Inside an app's frame (a Claude app's artifact or chat view) downloads are blocked, so Download shows only
 // when the page is open in a browser tab of its own. Copy works everywhere.
 function framed() {
@@ -15,7 +16,7 @@ function framed() {
 function handBar(el, opts) {
   const send = typeof window.sendPrompt === "function", dl = !framed();
   el.innerHTML = `<div class="hb-row"><span class="hb-status" aria-live="polite"></span>
-    <span class="btns"><button class="main" type="button" data-hb="copy">Copy my answers</button>
+    <span class="btns"><button class="main" type="button" data-hb="copy">${esc(opts.label || "Copy my answers")}</button>
     ${dl ? '<button class="alt" type="button" data-hb="dl">Download</button>' : ""}
     ${send ? '<button class="alt" type="button" data-hb="send">Send to the chat</button>' : ""}</span></div>
     <p class="note" data-hb="note" aria-live="polite"></p>
@@ -24,7 +25,7 @@ function handBar(el, opts) {
   const text = () => {
     const a = opts.collect(), why = opts.problem ? opts.problem(a) : "";
     if (why) { note(why); return null; }
-    return opts.intro(a) + "\n" + JSON.stringify(a);
+    return opts.format ? opts.format(a) : opts.intro(a) + "\n" + JSON.stringify(a);
   };
   el.querySelector("[data-hb=copy]").onclick = async () => {
     const t = text(); if (t === null) return;
@@ -38,7 +39,8 @@ function handBar(el, opts) {
   if (dl) el.querySelector("[data-hb=dl]").onclick = () => {
     const t = text(); if (t === null) return;
     const a = Object.assign(document.createElement("a"),
-      {href: URL.createObjectURL(new Blob([t], {type: "application/json"})), download: opts.filename});
+      {href: URL.createObjectURL(new Blob([t], {type: opts.format ? "text/plain" : "application/json"})),
+       download: opts.filename});
     document.body.append(a); a.click(); a.remove();
     note(`Downloaded ${opts.filename}. Attach it in your chat, or tell your agent where it is.`);
   };

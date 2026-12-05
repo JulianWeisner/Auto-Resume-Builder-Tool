@@ -268,7 +268,7 @@ class MadeUpRecord(unittest.TestCase):
 
 
     def skill_row(self, name):
-        rows = re.findall(r"<tr><td>([^<]*)</td>(.*?)</tr>", self.page[self.page.index('id="skills"'):], re.S)
+        rows = re.findall(r"<tr><td>([^<]*?) <button.*?</td>(.*?)</tr>", self.page[self.page.index('id="skills"'):], re.S)
         return {n: rest for n, rest in rows}.get(name)
 
     def test_skills_merge_rating_tags_and_tools(self):
@@ -291,6 +291,24 @@ class MadeUpRecord(unittest.TestCase):
     def loaded(self):
         recs, _ = record_page.load_records(self.root)
         return recs, record_page.vocabulary_labels(self.root)
+
+
+    def test_every_item_has_a_correct_this_button_naming_it(self):
+        buttons = re.findall(r'<button class="fix" type="button" data-fix="([^"]*)">', self.page)
+        self.assertIn("Story &quot;Pricing model&quot; [ACM-EXP-001 · career/acme/experiences.md]", buttons)
+        self.assertIn("Role &quot;Lead Analyst&quot; [ACM-ROLE-002 · career/acme/roles.md]", buttons)
+        self.assertIn("Result &quot;Forecast accuracy&quot; [ACM-OUT-001 · career/acme/experiences.md]", buttons)
+        self.assertIn("Project &quot;Planning overhaul&quot; [ACM-PROJ-PLAN · career/acme/projects.md]", buttons)
+        self.assertIn("Skill or tool &quot;Python&quot;", buttons)
+        self.assertIn("The &quot;Work experience&quot; section: something to correct or add", buttons)
+        for rid in ("ACM-EXP-001", "ACM-EXP-002", "ACM-EXP-003", "ACM-EXP-004", "ACM-OUT-001", "ACM-OUT-002",
+                    "ACM-ROLE-001", "state-ba-2014", "state-ba-2014-EXP-001", "beta-clerk-2015"):
+            self.assertEqual(sum(f"[{rid} · " in b for b in buttons), 1, rid)
+
+    def test_page_carries_the_hand_over_script(self):
+        self.assertIn("function handBar(", self.page)
+        self.assertNotIn("/*ANSWERS_JS*/", self.page)
+        self.assertIn("Please update my career record with these corrections.", self.page)
 
 
 class SamplePerson(unittest.TestCase):
